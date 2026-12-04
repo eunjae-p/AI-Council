@@ -58,7 +58,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.29.3"
+VERSION = "0.29.4"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -405,6 +405,14 @@ class Handler(BaseHTTPRequestHandler):
             elif parsed.path == "/api/attachment":
                 self.send_attachment(arg("conversation_id"), arg("file"), download=arg("download") == "1")
                 return
+            elif parsed.path == "/api/localimage":
+                # 답변 속 로컬 이미지 경로(GPT 이미지 도구 결과 등)를 화면에서 열기 — Codex 생성 폴더·이미지 저장 폴더 안의 이미지만
+                p_ = council_image.allowed_local(arg("path"), [council_image.codex_image_dir(), settings.image_dir()])
+                if not p_:
+                    self.send_error(404)
+                    return
+                self.send_file(p_, download=arg("download") == "1")
+                return
             elif parsed.path == "/api/settings":
                 self.send_json(settings.state())
             elif parsed.path == "/api/update/check":
@@ -724,6 +732,9 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             self.send_error(404)
             return
+        self.send_file(path, download)
+
+    def send_file(self, path: Path, download: bool = False) -> None:
         ctype = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
                  ".gif": "image/gif", ".bmp": "image/bmp", ".mp4": "video/mp4", ".webm": "video/webm",
                  ".mov": "video/quicktime"}.get(path.suffix.lower(), "application/octet-stream")
@@ -936,6 +947,7 @@ class Handler(BaseHTTPRequestHandler):
         errors: dict[str, str] = {}
         stopped = token.cancelled
         discussion = target == "both"
+        turn_images: dict[str, list] = {}  # 토론 중 GPT 가 만든 이미지 → 결론 카드에도 함께 표시
 
         def base_prompt(which: str, phase: str = "") -> str:
             label, name, model = models[which]
@@ -984,6 +996,9 @@ class Handler(BaseHTTPRequestHandler):
             if saver:
                 run_info["codex_effort"] = "low"  # 대화 모드에서만 적용 (council_core)
             call_mode = call_mode or mode
+            # 🎨 토론 중 GPT 가 이미지 도구로 만든 이미지도 단독 대화처럼 화면 표시 + 저장 폴더로
+            img_watch = discussion and which == "gpt" and post is None and call_mode not in ("work", "edit")
+            img_before = council_image.snapshot(council_image.codex_image_dir()) if img_watch else None
             try:
                 answer = call_model(which, model, prompt, call_mode, wd or workdir, timeout=timeout, info=run_info, cancel=token,
                                     images=images, image_dir=image_dir, web=web,
@@ -1008,6 +1023,22 @@ class Handler(BaseHTTPRequestHandler):
                 self.emit("warning", text=f"{label} CLI가 웹 검색을 지원하지 않아 검색 없이 답했습니다. "
                                           "왼쪽 아래에서 CLI를 업데이트하세요.")
             selected = model_label(name, model) or (codex_default_model() if which == "gpt" else "")
+            img_extra: dict = {}
+            if img_before is not None:
+                try:
+                    made = council_image.new_images(img_before, council_image.snapshot(council_image.codex_image_dir()))
+                    saved = council_image.collect(made, settings.image_dir(), council_attach.attach_dir(store.data_dir, conversation_id)
+                                                  / "generated", "council_" + time.strftime("%Y%m%d_%H%M%S")) if made else []
+                except OSError:
+                    saved = []
+                if saved:
+                    img_extra = {"gen_images": [x["shown"] for x in saved], "saved_files": [x["saved"] for x in saved],
+                                 "gen_sizes": [x["dims"] for x in saved] if any(x["dims"] for x in saved) else None,
+                                 "save_dir": str(settings.image_dir()), "chat_image": True}
+                    with _busy_lock:
+                        for k in ("gen_images", "saved_files", "gen_sizes"):
+                            turn_images.setdefault(k, []).extend(img_extra.get(k) or [""] * len(saved))
+                    answer = council_image.strip_local_links(answer, self.lang)
             item = store.append_message(
                 conversation_id, "assistant", answer, label,
                 cli_model=real or model_label(name, model) or (f"기본값 {selected}" if selected else ""),
@@ -1025,7 +1056,7 @@ class Handler(BaseHTTPRequestHandler):
                 claude_session=run_info.get("claude_session") if which == "claude" and call_mode in ("work",) else None,
                 resumed=True if resume else None,
                 paused=run_info.get("paused") or None,  # True: 승인이 필요해 멈춤 · "timeout": 시간 제한으로 멈춤 (둘 다 이어서 진행 가능)
-                **(post(answer) if post else {}),
+                **(post(answer) if post else img_extra),
             )
             produced.append(item)
             return answer, item
@@ -1159,12 +1190,19 @@ class Handler(BaseHTTPRequestHandler):
             def save_conclusion(card: dict | None, raw: str, extra: dict | None = None, by: str = "") -> None:
                 label, name, model = models[moderator]
                 text = debate.card_markdown(card, self.lang) if card else raw
+                imgs: dict = {}
+                if turn_images.get("gen_images"):
+                    text = council_image.strip_local_links(text, self.lang)
+                    card = council_image.strip_links_deep(card, self.lang) if card else card
+                    imgs = {"gen_images": turn_images["gen_images"], "saved_files": turn_images["saved_files"],
+                            "gen_sizes": turn_images["gen_sizes"] if any(turn_images.get("gen_sizes") or []) else None,
+                            "save_dir": str(settings.image_dir()), "chat_image": True}
                 total = sum(t.get("total", 0) for t in mod_tokens)
                 item = store.append_message(
                     conversation_id, "assistant", text, "Council",
                     cli_model=by or (f"중립 정리(이름 가림) · {label}" + (f" · {model}" if model_label(name, model) else "")),
                     debate_dir=str(folder.relative_to(store.data_dir)) if folder else None,
-                    tokens={"total": total} if total else None, card=card, **(extra or {}))
+                    tokens={"total": total} if total else None, card=card, **imgs, **(extra or {}))
                 answers["Council"] = text
                 debate.write_log(folder, "결론.md", "Council 최종 결론", text)
                 self.emit("answer", item=item)

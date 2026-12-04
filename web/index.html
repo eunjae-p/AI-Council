@@ -146,6 +146,8 @@ details.indiv>summary{cursor:pointer;color:var(--muted);font-size:13px;padding:2
 details.indiv .msg{margin-top:10px}
 .pending .ptime{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--dim);font-size:12.5px}
 .pendwrap .plog{margin:6px 2px 0;font:12px/1.6 ui-monospace,Consolas,monospace;color:var(--muted);max-height:260px;overflow:auto}
+a.imglink{display:inline-block}
+a.imglink .inlimg{display:block;max-width:min(520px,100%);max-height:340px;margin:6px 0;border-radius:8px;border:1px solid rgba(128,128,128,.3)}
 .pendwrap .preport{margin:8px 2px 0;padding:8px 10px;border-left:3px solid var(--accent,#d9a400);background:rgba(217,164,0,.08);border-radius:6px;font-size:13px;line-height:1.55;white-space:pre-wrap}
 .pendwrap .preport b{font-size:12px;color:var(--muted);font-weight:600;margin-right:6px}
 .act.report .ax{color:var(--text,inherit);font-weight:600}
@@ -343,7 +345,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.29.3'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.29.4'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -375,7 +377,7 @@ function fmt(ts) { if (!ts) return ''; const d = new Date(ts * 1000), n = new Da
 // ---------- 간단한 Markdown 표시 (안전: textContent만 사용) ----------
 // ---------- Markdown 렌더링 (외부 라이브러리 없이, 내용은 항상 텍스트로만 넣어 안전) ----------
 function renderInline(parent, text) {
-  const re = /(`[^`\n]+`|\*\*(?=\S)[^\n]+?\*\*|__(?=\S)[^_\n]+?__|~~[^~\n]+~~|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>()\[\]]+[^\s<>()\[\].,;:!?'"]|(?<![\w*])\*(?=[^\s*])[^*\n]+?(?<=\S)\*(?![\w*]))/;
+  const re = /(`[^`\n]+`|\*\*(?=\S)[^\n]+?\*\*|__(?=\S)[^_\n]+?__|~~[^~\n]+~~|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\)|!?\[[^\]\n]*\]\((?:file:\/*)?\/?(?:[A-Za-z]:[\\\/]|\/)[^)\n]*?\.(?:png|jpe?g|webp|gif)\)|https?:\/\/[^\s<>()\[\]]+[^\s<>()\[\].,;:!?'"]|(?<![\w*])\*(?=[^\s*])[^*\n]+?(?<=\S)\*(?![\w*]))/;
   let rest = String(text);
   while (rest) {
     const m = rest.match(re);
@@ -385,6 +387,12 @@ function renderInline(parent, text) {
     if (t[0] === '`') parent.append(el('code', '', t.slice(1, -1)));
     else if (t.startsWith('**') || t.startsWith('__')) { const b = el('strong'); renderInline(b, t.slice(2, -2)); parent.append(b); }
     else if (t.startsWith('~~')) { const d = el('del'); renderInline(d, t.slice(2, -2)); parent.append(d); }
+    else if ((t[0] === '[' || t[0] === '!') && !/\]\(https?:/.test(t)) {  // 🖼 답변 속 로컬 이미지 경로 링크 → Council 이 열어 보여 줌 (Codex 생성 폴더·이미지 저장 폴더)
+      const k = t.indexOf(']('), label = t.slice(t[0] === '!' ? 2 : 1, k), path = t.slice(k + 2, -1).replace(/^file:\/*/i, '/').replace(/^\/+(?=[A-Za-z]:)/, '').replace(/^\/{2,}/, '/');
+      const u = '/api/localimage?path=' + encodeURIComponent(path), a = el('a', 'imglink', '🖼 ' + (label || path.split(/[\\/]/).pop()));
+      a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.title = path;
+      const im = el('img', 'inlimg'); im.src = u; im.loading = 'lazy'; im.alt = label; im.onerror = () => { im.remove(); a.title = path + T(' (Council 에서 열 수 없는 위치이거나 파일이 없습니다)', ' (not viewable from Council or missing)'); };
+      a.append(im); parent.append(a); }
     else if (t[0] === '[') { const k = t.indexOf(']('); const a = el('a', '', t.slice(1, k)); a.href = t.slice(k + 2, -1); a.target = '_blank'; a.rel = 'noopener noreferrer'; parent.append(a); }
     else if (t.startsWith('http')) { const a = el('a', '', t); a.href = t; a.target = '_blank'; a.rel = 'noopener noreferrer'; parent.append(a); }
     else { const i = el('em'); renderInline(i, t.slice(1, -1)); parent.append(i); }

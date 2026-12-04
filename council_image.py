@@ -181,5 +181,48 @@ RATIO_ASK = ("Aspect ratio: ask first. Before generating a NEW image, if the use
              "(e.g. 16:9, 1:1, 9:16, 4:3, 3:4) and stop. Edits of an image you made keep its ratio unless the user asks to change it.")
 
 
+# 모델 답변 속 로컬 이미지 경로 링크: [이름](C:/…/x.png), [이름](/C:/…/x.png), ![](…)
+import re as _re
+LOCAL_IMG_LINK = _re.compile(r"!?\[([^\]\n]*)\]\((?:file:/*)?/?((?:[A-Za-z]:[\\/]|/)[^)\n]*?\.(?:png|jpe?g|webp|gif))\)", _re.I)
+
+
+def strip_local_links(text: str, lang: str = "ko") -> str:
+    """이미지를 화면에 따로 보여 줄 때, 답변 속 로컬 경로 링크는 이름만 남긴다 (경로 글자가 길게 남지 않게)."""
+    en = lang == "en"
+    return LOCAL_IMG_LINK.sub(lambda m: (m.group(1) or ("Image" if en else "이미지")).strip()
+                              + (" (image below)" if en else " (아래 이미지)"), text)
+
+
+def strip_links_deep(obj, lang: str = "ko"):
+    """결론 카드(JSON) 안의 모든 글에 strip_local_links 적용."""
+    if isinstance(obj, str):
+        return strip_local_links(obj, lang)
+    if isinstance(obj, list):
+        return [strip_links_deep(x, lang) for x in obj]
+    if isinstance(obj, dict):
+        return {k: strip_links_deep(v, lang) for k, v in obj.items()}
+    return obj
+
+
+def allowed_local(path: str, roots: list[Path]) -> Path | None:
+    """/api/localimage 가 열어 줄 수 있는 파일: 이미지 확장자 + Codex 생성 폴더·이미지 저장 폴더 안."""
+    try:
+        path = _re.sub(r"^file:/*", "/", str(path).strip(), flags=_re.I)
+        path = path.lstrip("/") if _re.match(r"^/+[A-Za-z]:", path) else _re.sub(r"^/{2,}", "/", path)
+        p = Path(path).resolve()
+    except (OSError, ValueError):
+        return None
+    if p.suffix.lower() not in IMAGE_EXT or not p.is_file():
+        return None
+    for root in roots:
+        try:
+            r = Path(root).resolve()
+        except OSError:
+            continue
+        if r in p.parents:
+            return p
+    return None
+
+
 def ratio_rule(ratio: str) -> str:
     return RATIO_ASK if ratio == "ask" else RATIO_FIXED.format(ratio=ratio)

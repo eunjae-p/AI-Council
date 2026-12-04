@@ -821,6 +821,24 @@ last = get("/api/conversation?id="+cp_)["items"][-1]
 ok(last["content"] and last.get("activity") and last["activity"][-1]["kind"]=="tool", "answer parsed from stream + activity saved")
 ev = post("/api/chat", {"question":"그냥 대화","conversation_id":cp_,"target":"claude"}, raw=True)
 ok(not [e for e in ev if e["type"]=="progress"] and get("/api/conversation?id="+cp_)["items"][-1]["content"], "plain chat stays non-streaming")
+# 🎨 토론 중 GPT 가 이미지 도구를 쓰면: 단독 대화처럼 이미지 표시·저장, 답변 속 로컬 경로 링크는 이름만 (결론 카드에도 이미지)
+os.environ["CODEX_HOME"] = str(tmp/"dbgcodex")
+cdi = post("/api/conversations")["id"]
+post("/api/chat", {"question":"DEBATE_IMG 팀 피드 UI 시안 이미지로 보여줘","conversation_id":cdi,"target":"both","mode":"chat"}, raw=True)
+its = get("/api/conversation?id="+cdi)["items"]
+g1 = [x for x in its if x.get("model")=="GPT" and x.get("round")==1]
+ok(g1 and len(g1[0].get("gen_images") or [])==1 and "generated_images" not in g1[0]["content"] and "시안 PNG 열기 (아래 이미지)" in g1[0]["content"]
+   and pathlib.Path(g1[0]["saved_files"][0]).is_file(), f"debate: GPT image shown + saved, path link stripped {g1 and g1[0]}")
+ok(its[-1]["model"]=="Council" and len(its[-1].get("gen_images") or [])==1, "debate: conclusion card shows the image too")
+ok(not [x for x in its if x.get("model")=="Claude" and x.get("gen_images")], "debate: Claude answers get no images")
+src = next((tmp/"dbgcodex"/"generated_images").rglob("*.png"))
+r = urllib.request.urlopen(B + "/api/localimage?path=" + urllib.parse.quote("/" + str(src).replace(chr(92), "/")))
+ok(r.status==200 and r.headers["Content-Type"]=="image/png", "localimage serves Codex generated image (leading slash ok)")
+def _code(path):
+    try: return urllib.request.urlopen(B + "/api/localimage?path=" + urllib.parse.quote(path)).status
+    except urllib.error.HTTPError as e: return e.code
+ok(_code(str(ROOT/"assets"/"council.png"))==404 and _code(str(tmp/"dbgcodex"/"x.txt"))==404 and _code(str(src.parent/".."/".."/".."/"image"))==404,
+   "localimage refuses files outside the Codex/image folders and non-images")
 # 🎨 대화 중 이미지: 비율·장수, ⚙ 저장 폴더 설정, 다운로드, 예전 이미지 모드 요청 호환
 ci = post("/api/conversations")["id"]; outd = tmp/"imgout"
 os.environ["CODEX_HOME"] = str(tmp/"nocodex")

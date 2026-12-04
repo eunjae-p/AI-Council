@@ -31,6 +31,13 @@ if ("Image generation task" in p or ("Images in this chat" in p and "IMG_REQ" in
         (d / ("ig_%d_%d.png" % (time.time_ns(), i))).write_bytes(data)
         if m and not os.environ.get("FAKE_NO_COPY"):
             pathlib.Path("%s_%d.png" % (m.group(1), i + 1)).write_bytes(data)
+if "DEBATE_IMG" in p.split("## Newest user question")[-1] and "independent opinion" in p:  # 토론 1라운드에서 GPT 가 스스로 이미지 도구를 씀
+    import base64, pathlib
+    d = pathlib.Path(os.environ.get("CODEX_HOME", os.path.expanduser("~/.codex"))) / "generated_images" / "sess9"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / ("exec-%d.png" % time.time_ns())
+    f.write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==") + b"dbg")
+    print("팀 피드 시안을 만들었습니다.\n- **시안 이미지**: [시안 PNG 열기](/" + str(f).replace("\\", "/") + ")"); sys.exit(0)
 if os.environ.get("FAKE_LOG"):
     open(os.environ["FAKE_LOG"],"a").write("=====CODEX "+repr(sys.argv[1:])+("\nMARK:CHAT_IMAGE_NOTE" if "Images in this chat" in p else "")
                                             +("\nMARK:CHAT_IMAGE_REFS" if "latest images in this chat" in p else "")
