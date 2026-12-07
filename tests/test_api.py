@@ -605,6 +605,12 @@ _t = _th.Thread(target=lambda: post("/api/chat", {"question":"PROGRESS_LOOP 이�
 _t.start(); _t2.sleep(4)
 lv = get("/api/live?id="+ct2)
 ok(lv["busy"] is True and lv["stage"] and len(lv["log"]) >= 1 and lv["log"][-1]["model"]=="Claude" and lv["started"] > 0, f"live progress while running {str(lv)[:200]}")
+ok(next(x for x in get("/api/conversations")["items"] if x["id"]==ct2)["busy"] is True
+   and not [x for x in get("/api/conversations")["items"] if x["busy"] and x["id"]!=ct2], "conversation list marks the running chat (sidebar spinner)")
+# 💬 여러 대화 동시 진행: 다른 대화는 바로 보낼 수 있음 (같은 대화만 막힘)
+_oc = post("/api/conversations")["id"]
+ok(post("/api/chat", {"question":"동시에 다른 대화","conversation_id":_oc,"target":"claude"}, raw=True)[-1]["type"]=="done"
+   and get("/api/live?id="+ct2)["busy"] is True, "another chat runs while the first is still working")
 rp = (lv.get("report") or {}).get("item") or {}
 ok(rp.get("kind") == "report" and rp.get("text","").startswith("📍 구현 끝") and lv["report"]["model"] == "Claude", f"📍 progress report kept for live view {lv.get('report')}")
 _t.join(60)
@@ -745,6 +751,11 @@ import council_core as _cpw
 ok(_cpw._is_permission_block("cp with flags requires manual approval to ensure path safety. For security, Claude Code cannot automatically validate cp commands that use flags")
    and not _cpw._is_permission_block("cp: cannot create regular file 'x': Permission denied"), "real CLI denial text (cp with flags) is recognized, shell errors are not")
 ok(_cpw._PERMISSION_TEXT.search("cp with flags requires manual approval to ensure path safety") is not None, "manual approval phrase matched directly")
+# 동시에 이미지를 만든 두 대화가 서로의 이미지를 가져가지 않음 (Codex 세션 폴더 이름·저장 이름·먼저 가져간 쪽)
+import council_image as _ci
+_m = ["/x/generated_images/sessA/a.png", "/x/generated_images/sessB/b.png", "/out/council_1_1.png", "/out/council_2_1.png"]
+ok(_ci.claim(_m, "결과: /x/generated_images/sessA/a.png", pathlib.Path("/out"), "council_1") == ["/x/generated_images/sessA/a.png", "/out/council_1_1.png"]
+   and _ci.claim(_m, "", pathlib.Path("/out"), "council_2") == ["/x/generated_images/sessB/b.png", "/out/council_2_1.png"], "image claim keeps concurrent chats apart")
 # 🎨 대화 중 이미지: 대화 모드 + GPT 에서 요청하면 생성 → 화면 표시 + 저장, 이어서 고치기, Claude 가 보기
 ci = post("/api/conversations")["id"]
 open(os.environ["FAKE_LOG"],"w").close()

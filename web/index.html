@@ -148,6 +148,7 @@ details.indiv .msg{margin-top:10px}
 .pendwrap .plog{margin:6px 2px 0;font:12px/1.6 ui-monospace,Consolas,monospace;color:var(--muted);max-height:260px;overflow:auto}
 a.imglink{display:inline-block}
 a.imglink .inlimg{display:block;max-width:min(520px,100%);max-height:340px;margin:6px 0;border-radius:8px;border:1px solid rgba(128,128,128,.3)}
+#list .item .hd .runspin{flex:none;width:10px;height:10px;margin-left:auto;border:2px solid rgba(128,128,128,.35);border-top-color:#f5a524;border-radius:50%;animation:spin .8s linear infinite}
 .pendwrap .preport{margin:8px 2px 0;padding:8px 10px;border-left:3px solid var(--accent,#d9a400);background:rgba(217,164,0,.08);border-radius:6px;font-size:13px;line-height:1.55;white-space:pre-wrap}
 .pendwrap .preport b{font-size:12px;color:var(--muted);font-weight:600;margin-right:6px}
 .act.report .ax{color:var(--text,inherit);font-weight:600}
@@ -345,7 +346,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.29.5'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.29.6'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -358,7 +359,11 @@ function applyStaticLang() {
     for (const [k, a] of Object.entries(attr)) if (e.dataset[k] != null) e.setAttribute(a, e.dataset[k]); });
 }
 const store = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch {} } };
-const S = { files:[], mode:'chat', scope:'all', list:[], current:null, meta:null, items:[], running:null, target:'both', searchTimer:null };
+const S = { files:[], mode:'chat', scope:'all', list:[], current:null, meta:null, items:[], target:'both', searchTimer:null };
+// 💬 여러 대화 동시 진행: 대화마다 따로 실행 (S.runs: 대화 id → { pend, status }). S.running = 지금 보고 있는 대화가 진행 중이면 그 id
+S.runs = new Map();
+Object.defineProperty(S, 'running', { get() { return S.runs.has(S.current) ? S.current : null; } });
+const anyRunning = () => S.runs.size > 0;
 
 // ---------- API ----------
 async function api(path, body) {
@@ -1076,6 +1081,7 @@ function renderList() {
     const b = el('div', 'item' + (x.id === S.current && S.scope !== 'trash' ? ' on' : ''));
     const { md, mb } = convIcons(x), hd = el('div', 'hd'), ft = el('div', 'ft');
     hd.append(md, el('span', 't', x.title === '새 대화' ? T('새 대화', 'New chat') : x.title));
+    if (S.runs.has(x.id) || x.busy) { const sp = el('span', 'runspin'); sp.title = T('진행 중', 'Working'); hd.append(sp); }
     ft.append(el('span', 's', `${fmt(S.scope === 'trash' ? x.deleted_at : x.updated_at)} · ${T(`메시지 ${x.message_count}`, `${x.message_count} msgs`)}`), mb);
     b.append(hd, ft);
     if (S.scope === 'trash') {
@@ -1150,6 +1156,7 @@ async function openConversation(id, focusIndex) {
     store.set('councilConversation', id);
     if (location.hash !== '#c=' + id) history.replaceState(null, '', '#c=' + id);
     renderHeader(); renderThread(); renderList(); $('#app').classList.remove('nav');
+    { const run = S.runs.get(id); if (run && run.pend) $('#msgs').append(run.pend); refreshRunUI(); }  // 💬 진행 중인 대화로 돌아오면 진행 표시를 다시 붙임
     $('#ctxInfo').textContent = '';
     if (focusIndex != null) {
       const t = document.querySelector(`[data-index="${focusIndex}"]`);
@@ -1163,7 +1170,7 @@ async function openConversation(id, focusIndex) {
 }
 async function newConversation() {
   // 현재 대화가 비어 있으면 새로 만들지 않고 그대로 사용
-  if (S.current && S.items.length === 0 && S.meta && !S.meta.archived) { $('#q').focus(); return; }
+  if (S.current && S.items.length === 0 && S.meta && !S.meta.archived && !S.runs.has(S.current)) { $('#q').focus(); return; }  // 진행 중인 대화는 비어 보여도 새로 만듦
   const data = await api('/api/conversations', {});
   if (S.scope !== 'all') setScope('all'); else await loadList();
   await openConversation(data.id);
@@ -1369,7 +1376,7 @@ function setupLangButton() {
   const b = $('#langBtn'); b.textContent = LANG === 'en' ? '한국어' : 'EN';
   b.title = LANG === 'en' ? '한국어로 보기' : 'Switch to English';
   b.onclick = () => {
-    if (S.running) { toast(T('답변 생성 중에는 언어를 바꿀 수 없습니다', 'Cannot switch language while an answer is being generated'), true); return; }
+    if (anyRunning()) { toast(T('답변 생성 중에는 언어를 바꿀 수 없습니다', 'Cannot switch language while an answer is being generated'), true); return; }
     store.set('councilLang', LANG === 'en' ? 'ko' : 'en'); location.reload();
   };
 }
@@ -1447,17 +1454,24 @@ $('#imgCount').onchange = () => store.set('councilImgCount', $('#imgCount').valu
 $('#modelToggle').onclick = () => { const m = $('#models'); m.classList.toggle('open'); $('#modelToggle').textContent = m.classList.contains('open') ? T('모델 설정 ▴', 'Models ▴') : T('모델 설정 ▾', 'Models ▾'); };
 
 // ---------- 보내기 ----------
-function setBusy(on, text) {
-  S.running = on ? S.current : null;
-  const b = $('#send'); b.disabled = false; b.classList.toggle('stop', on);
+function refreshRunUI(text) {  // 보내기 버튼·상태 줄 = 지금 보고 있는 대화 기준
+  const run = S.runs.get(S.current), on = !!run, b = $('#send'); b.disabled = false; b.classList.toggle('stop', on);
   b.textContent = on ? T('■ 중지', '■ Stop') : T('보내기', 'Send'); b.title = on ? T('답변 생성 중지 (Esc)', 'Stop generating (Esc)') : '';
-  $('#spin').hidden = !on; $('#status').textContent = text || (on ? T('진행 중', 'Working') : T('준비됨', 'Ready'));
+  const others = S.runs.size - (on ? 1 : 0);
+  $('#spin').hidden = !S.runs.size;
+  $('#status').textContent = on ? (run.status || T('진행 중', 'Working')) + (others ? T(` · 다른 대화 ${others}개 진행 중`, ` · ${others} other chat(s) running`) : '')
+    : others ? T(`다른 대화 ${others}개 진행 중`, `${others} other chat(s) running`) : (text || T('준비됨', 'Ready'));
 }
+function setRun(convId, run, text) {
+  if (run) S.runs.set(convId, run); else S.runs.delete(convId);
+  if (convId === S.current || !run) refreshRunUI(text); renderList();
+}
+function runStatus(convId, text) { const r = S.runs.get(convId); if (r) r.status = text; if (convId === S.current) refreshRunUI(); }
 function pendingEl(text, startMs) {
   // 진행 중 표시 + 경과 시간 (웹 검색·MCP·토론은 몇 분 걸릴 수 있어 멈춘 것처럼 보이지 않게)
   const p = el('div', 'pendwrap'), row = el('div', 'pending'), t0 = startMs || Date.now(), clock = el('span', 'ptime', '0:00'); p.id = 'pending';
   row.append(el('span', 'spin'), el('span', 'ptext', text), clock); const rep = el('div', 'preport'); rep.hidden = true; p.append(row, rep, el('div', 'plog'));
-  const tick = setInterval(() => { if (!p.isConnected && Date.now() - t0 > 3000) { clearInterval(tick); return; }
+  const tick = setInterval(() => { if (!p.isConnected && p.dataset.live !== '1' && Date.now() - t0 > 3000) { clearInterval(tick); return; }
     const sec = Math.floor((Date.now() - t0) / 1000); clock.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }, 1000);
   return p;
 }
@@ -1533,9 +1547,9 @@ async function send() {
   }
   if (!S.current) await newConversation();
   const convId = S.current, box = $('#msgs');
-  setBusy(true, T('보내는 중', 'Sending'));
   if (!S.items.length) box.innerHTML = '';
-  const pend = pendingEl(T('대화 맥락을 준비하는 중', 'Preparing conversation context')); box.append(pend); scrollBottom();
+  const pend = pendingEl(T('대화 맥락을 준비하는 중', 'Preparing conversation context')); pend.dataset.live = '1'; box.append(pend); scrollBottom();
+  setRun(convId, { pend, status: T('보내는 중', 'Sending') });
   const draft = question; q.value = ''; autoGrow(); saveDraft(convId, '');
   const allowOnceSent = S.allowOnce || []; S.allowOnce = []; S.skipGitCheck = false;
   const cmdsOnceSent = S.allowCmdsOnce || []; S.allowCmdsOnce = [];
@@ -1544,7 +1558,7 @@ async function send() {
   const sentFiles = S.files.slice(); S.files = []; renderChips();
   if (sentFiles.length) { const t = pend.querySelector('.ptext'); if (t) t.textContent = T('첨부 파일을 보내는 중', 'Sending attachments'); }
   const here = () => S.current === convId;
-  let gotUser = false, wasStopped = false;
+  let gotUser = false, wasStopped = false, endStatus = '';
   try {
     const res = await fetch('/api/chat', { method:'POST', headers:{'Content-Type':'application/json', 'X-Lang':LANG},
       body: JSON.stringify({ question, conversation_id:convId, target:S.target, gpt_model:gpt, claude_model:claude, mode:S.mode, web:!!S.web, saver:!!S.saver, handoff:!!S.handoff, chat_image: S.mode === 'chat' && !!S.chatImage, mcp:!!S.mcp, mcp_claude:!!S.mcp, mcp_gpt:!!S.mcpGpt, executor:S.executor || 'claude', allow_once: allowOnceSent || [], allow_cmds_once: cmdsOnceSent, approved_names: approvedNames, blocked_cmds: blockedCmds, resume: resumeSent, resume_reason: resumeReason, review_ref: reviewRef, image_ratio:S.imgRatio || '16:9', image_count:Number($('#imgCount').value) || 1, workdir:$('#workdir').value.trim(), extra_dirs: S.mode === 'work' ? extraDirsList() : [], attachments: sentFiles.map(f => f.upload ? ({ name:f.name, upload:f.upload }) : ({ name:f.name, content:f.content })) }) });
@@ -1556,7 +1570,7 @@ async function send() {
       for (const line of lines) {
         if (!line) continue; const e = JSON.parse(line);
         if (e.type === 'progress') { if ((e.item || {}).kind === 'report') setReport(pend, e.item, e.model); const lg = pend.querySelector('.plog'); if (lg) { lg.append(activityLine(e.item || {}, e.model)); while (lg.children.length > 14) lg.firstChild.remove(); } }
-        else if (e.type === 'stage') { $('#status').textContent = e.text; const t = pend.querySelector('.ptext'); if (t) t.textContent = e.text; }
+        else if (e.type === 'stage') { runStatus(convId, e.text); const t = pend.querySelector('.ptext'); if (t) t.textContent = e.text; }
         else if (e.type === 'saved') { gotUser = true; if (here()) { pend.before(msgEl(e.item)); }
           const c = e.context; $('#ctxInfo').textContent = c ? T(`모델에 전달: ${c.summarized_through ? `요약(1-${c.summarized_through}) + ` : ''}최근 ${c.total - c.recent_from}개 메시지`, `Sent to models: ${c.summarized_through ? `summary(1-${c.summarized_through}) + ` : ''}last ${c.total - c.recent_from} messages`) : ''; }
         else if (e.type === 'answer') { if (here()) { pend.before(e.item.role === 'edit' ? editCard(e.item) : msgEl(e.item)); scrollBottom(); } }
@@ -1568,15 +1582,16 @@ async function send() {
         else if (e.type === 'done') { if (e.errors && Object.keys(e.errors).length) toast(T('일부 모델 호출이 실패했습니다', 'Some model calls failed'), true); refreshStatusInfo(); loadVersions(true); }
       }
     }
-    pend.remove();
+    delete pend.dataset.live; pend.remove(); S.runs.delete(convId);
     if (here()) await openConversation(convId);
-    $('#status').textContent = wasStopped ? T('중지됨', 'Stopped') : T('답변 완료', 'Done');
+    else toast((wasStopped ? T('중지됨: ', 'Stopped: ') : T('답변 완료: ', 'Answer ready: ')) + convTitle(convId));
+    endStatus = wasStopped ? T('중지됨', 'Stopped') : T('답변 완료', 'Done');
     notifyDone(convId, wasStopped ? 'stopped' : 'done', question);
   } catch (err) {
-    pend.remove();
+    delete pend.dataset.live; pend.remove(); S.runs.delete(convId);
     if (err instanceof TypeError && gotUser) {  // 응답 도중 연결이 끊김 (network error): 서버 상태를 확인해 정확히 안내
       const lost = await connectionLost(convId);
-      if (lost) { $('#status').textContent = lost; notifyDone(convId, 'error', question); return; }
+      if (lost) { endStatus = lost; notifyDone(convId, 'error', question); return; }
     }
     if (!gotUser && here() && !q.value) { q.value = draft; autoGrow(); saveDraft(convId, draft); }  // 질문이 저장되지 않았으면 그 대화의 입력창으로 되돌림
     else if (!gotUser && !here() && !loadDraft(convId)) saveDraft(convId, draft);
@@ -1584,14 +1599,15 @@ async function send() {
     else if (!gotUser && !here() && sentFiles.length && !S.fileDrafts[convId]) S.fileDrafts[convId] = sentFiles; // 저장 전 실패면 첨부도 되돌림 // 질문이 저장되지 않았으면 입력창에 되돌림
     if (here()) { try { await openConversation(convId); } catch {} const last = S.items[S.items.length - 1];
       if (!last || last.role !== 'error') { $('#msgs').append(el('div', 'inline-err', T('오류: ', 'Error: ') + err.message)); } scrollBottom(); }
-    else toast(T('오류: ', 'Error: ') + err.message, true);
-    $('#status').textContent = T('오류로 중단됨', 'Stopped by an error');
+    else toast(T('오류: ', 'Error: ') + convTitle(convId) + ' — ' + err.message, true);
+    endStatus = T('오류로 중단됨', 'Stopped by an error');
     notifyDone(convId, 'error', question);
   } finally {
-    setBusy(false, $('#status').textContent); $('#send').disabled = false;
+    setRun(convId, null, convId === S.current ? endStatus : undefined);
     loadList().catch(() => {});
   }
 }
+function convTitle(id) { const x = (S.list || []).find(c => c.id === id); return x ? `'${x.title === '새 대화' ? T('새 대화', 'New chat') : x.title}'` : ''; }
 // 응답 도중 연결이 끊겼을 때: ① Council 서버가 꺼졌는지 ② 작업은 서버에서 계속 중인지 확인해 알려 준다
 async function connectionLost(convId) {
   let alive = true; try { await api('/api/status'); } catch { alive = false; }
@@ -1613,7 +1629,7 @@ async function connectionLost(convId) {
 $('#send').onclick = () => S.running ? stopRun('button') : send();
 async function stopRun(reason) {
   if (!S.running) return;
-  const b = $('#send'); b.disabled = true; b.textContent = T('중지하는 중…', 'Stopping…'); $('#status').textContent = T('중지하는 중…', 'Stopping…');
+  const b = $('#send'); b.disabled = true; b.textContent = T('중지하는 중…', 'Stopping…'); runStatus(S.running, T('중지하는 중…', 'Stopping…')); b.disabled = true;
   try { const r = await api('/api/chat/stop', { conversation_id: S.running, reason: reason || 'button' }); if (!r.ok) toast(r.message || T('진행 중인 답변이 없습니다', 'No answer in progress')); }
   catch (e) { toast(T('중지 실패: ', 'Stop failed: ') + e.message, true); b.disabled = false; b.textContent = T('■ 중지', '■ Stop'); }
 }
@@ -1671,7 +1687,7 @@ function confirmCliUpdate(keys, v) {
     [{ label:T('나중에', 'Later') }, { label:T('지금 업데이트', 'Update now'), primary:true, onClick: () => runCliUpdate(keys, v) }]);
 }
 async function runCliUpdate(keys, v) {
-  if (S.running) { toast(T('답변 생성 중에는 업데이트할 수 없습니다. 끝나거나 중지한 뒤 다시 시도하세요', 'Cannot update while an answer is being generated. Wait or stop it first'), true); return; }
+  if (anyRunning()) { toast(T('답변 생성 중에는 업데이트할 수 없습니다. 끝나거나 중지한 뒤 다시 시도하세요', 'Cannot update while an answer is being generated. Wait or stop it first'), true); return; }
   S.cliUpdating = true;
   const m = modal(T('업데이트 중…', 'Updating…'), '', [{ label:T('기다리는 중…', 'Waiting…'), keep:true }]);
   const pre = m.querySelector('pre') || (() => { const p = el('pre'); m.querySelector('h3').after(p); return p; })();
@@ -1706,7 +1722,7 @@ async function runCliUpdate(keys, v) {
   loadVersions(true);
 }
 function confirmSwitch(k) {
-  if (S.running) { toast(T('답변 생성 중에는 계정을 바꿀 수 없습니다. 끝나거나 중지한 뒤 다시 시도하세요', 'Cannot switch accounts while an answer is being generated. Wait or stop it first'), true); return; }
+  if (anyRunning()) { toast(T('답변 생성 중에는 계정을 바꿀 수 없습니다. 끝나거나 중지한 뒤 다시 시도하세요', 'Cannot switch accounts while an answer is being generated. Wait or stop it first'), true); return; }
   const acct = k === 'codex' ? 'ChatGPT' : 'Claude', site = k === 'codex' ? 'chatgpt.com' : 'claude.ai';
   modal(T(`${CLI_NAMES[k]} 계정 바꾸기`, `Switch ${CLI_NAMES[k]} account`),
     T(`지금 계정에서 로그아웃한 뒤, 로그인 창을 열어 다른 ${acct} 계정으로 로그인합니다.\n\n` +
@@ -1906,7 +1922,7 @@ function showUpdate(r) {
   modal(T('Council 업데이트', 'Update Council'), body, [{ label:T('나중에', 'Later') }, { label:T('지금 업데이트', 'Update now'), primary:true, onClick: applyUpdate }]);
 }
 async function applyUpdate() {
-  if (S.running) { toast(T('답변 생성 중에는 업데이트할 수 없습니다', 'Cannot update while an answer is being generated'), true); return; }
+  if (anyRunning()) { toast(T('답변 생성 중에는 업데이트할 수 없습니다', 'Cannot update while an answer is being generated'), true); return; }
   const m = modal(T('업데이트 중…', 'Updating…'), T('GitHub에서 새 버전을 받는 중입니다.', 'Downloading the new version from GitHub.'), [{ label:T('닫기', 'Close'), keep:true }]);
   let r; try { r = await api('/api/update/apply', {}); }
   catch (e) { m.remove(); modal(T('업데이트를 멈췄습니다', 'Update stopped'), e.message); return; }
@@ -1920,16 +1936,16 @@ async function applyUpdate() {
   };
   setTimeout(poll, 2500);
 }
-setInterval(() => { if (!S.running) checkUpdate(false, true); }, 30 * 60 * 1000);  // 켜 둔 동안 30분마다 조용히 확인
+setInterval(() => { if (!anyRunning()) checkUpdate(false, true); }, 30 * 60 * 1000);  // 켜 둔 동안 30분마다 조용히 확인
 
 // ---------- 기타 ----------
 $('#newBtn').onclick = () => newConversation().catch(e => toast(e.message, true));
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setScope(b.dataset.scope));
 $('#search').addEventListener('input', () => { clearTimeout(S.searchTimer); S.searchTimer = setTimeout(() => doSearch().catch(e => toast(e.message, true)), 250); });
 $('#menu').onclick = () => $('#app').classList.toggle('nav'); $('#scrim').onclick = () => $('#app').classList.remove('nav');
-$('#quit').onclick = async () => { if (S.running && !confirm(T('답변 생성 중입니다. 그래도 종료할까요?', 'An answer is being generated. Quit anyway?'))) return;
+$('#quit').onclick = async () => { if (anyRunning() && !confirm(T('답변 생성 중입니다. 그래도 종료할까요?', 'An answer is being generated. Quit anyway?'))) return;
   try { await fetch('/api/shutdown', { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Lang':LANG }, body:'{}' }); } finally { document.body.innerHTML = '<div style="padding:40px;font:16px system-ui;color:var(--text);background:var(--bg);height:100vh">' + T('AI Council을 종료했습니다. 이 창을 닫아도 됩니다.', 'AI Council has quit. You can close this window.') + '</div>'; } };
-window.addEventListener('beforeunload', e => { if (S.running) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (anyRunning()) { e.preventDefault(); e.returnValue = ''; } });
 window.addEventListener('hashchange', () => { const id = (location.hash.match(/^#c=([\w-]+)/) || [])[1]; if (id && id !== S.current) openConversation(id).catch(() => {}); });
 
 (async function init() {

@@ -58,7 +58,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.29.5"
+VERSION = "0.29.6"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -429,7 +429,9 @@ class Handler(BaseHTTPRequestHandler):
                 scope = arg("scope") or "all"
                 if scope not in {"all", "active", "archived", "trash"}:
                     raise ValueError("잘못된 목록 범위입니다.")
-                self.send_json({"items": store.list(scope)})
+                with _busy_lock:
+                    running_ = set(_busy)
+                self.send_json({"items": [dict(x, busy=x.get("id") in running_) for x in store.list(scope)]})
             elif parsed.path == "/api/conversation":
                 cid_ = store.check_id(arg("id"))
                 with _busy_lock:
@@ -1027,6 +1029,7 @@ class Handler(BaseHTTPRequestHandler):
             if img_before is not None:
                 try:
                     made = council_image.new_images(img_before, council_image.snapshot(council_image.codex_image_dir()))
+                    made = council_image.claim(made, answer)
                     saved = council_image.collect(made, settings.image_dir(), council_attach.attach_dir(store.data_dir, conversation_id)
                                                   / "generated", "council_" + time.strftime("%Y%m%d_%H%M%S")) if made else []
                 except OSError:
@@ -1128,6 +1131,7 @@ class Handler(BaseHTTPRequestHandler):
 
                     def collect_chat(_answer: str) -> dict:
                         made = council_image.new_images(before, council_image.snapshot(*watch))
+                        made = council_image.claim(made, _answer, out_dir, prefix)
                         saved = council_image.collect(made, out_dir, council_attach.attach_dir(store.data_dir, conversation_id)
                                                       / "generated", prefix, expected=opts["count"])
                         if not saved:

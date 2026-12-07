@@ -96,6 +96,35 @@ def new_images(before: dict[str, float], after: dict[str, float]) -> list[str]:
     return sorted((p for p, m in after.items() if p not in before or m > before[p] + 0.5), key=lambda p: after[p])
 
 
+import threading as _threading
+_claimed: set[str] = set()
+_claim_lock = _threading.Lock()
+
+
+def claim(made: list[str], answer: str = "", out_dir: Path | None = None, prefix: str = "") -> list[str]:
+    """여러 대화가 동시에 이미지를 만들 때 서로의 이미지를 가져가지 않게 고른다.
+    - 답변에 Codex 세션 폴더(generated_images/<세션>/) 이름이 나오면 그 폴더의 이미지만
+    - 저장 폴더(out_dir)의 이미지는 이번 요청 이름(prefix)으로 시작하는 것만
+    - 이미 다른 요청이 가져간 이미지는 제외 (먼저 가져간 쪽 것)"""
+    picks = list(made)
+    if out_dir is not None:
+        try:
+            out_root = Path(out_dir).resolve()
+            picks = [p for p in picks if out_root not in Path(p).resolve().parents or not prefix or Path(p).name.startswith(prefix)]
+        except OSError:
+            pass
+    sessions = {Path(p).parent.name for p in picks if Path(p).parent.name and Path(p).parent.name in (answer or "")}
+    if sessions:
+        picks = [p for p in picks if Path(p).parent.name in sessions or (out_dir is not None and Path(p).parent == Path(out_dir))]
+    with _claim_lock:
+        picks = [p for p in picks if p not in _claimed]
+        _claimed.update(picks)
+        if len(_claimed) > 5000:
+            _claimed.clear()
+            _claimed.update(picks)
+    return picks
+
+
 def _unique(path: Path) -> Path:
     if not path.exists():
         return path
