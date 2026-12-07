@@ -297,7 +297,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
           <span class="status" id="modelInfo"></span>
           <span class="seg" id="executor" hidden title="토론에서 합의된 내용대로 작업할 모델 — 두 모델이 먼저 읽기만 하며 분석·토론하고, 이 모델이 한 번만 실행합니다" data-en-title="Model that carries out the agreed plan — both models first analyze read-only and discuss, then this model runs it once"><button data-x="claude" class="on" data-en="Run: Claude">실행: Claude</button><button data-x="gpt" data-en="Run: GPT">실행: GPT</button></span>
           <span class="seg tip" id="imgOpts" hidden data-tip="이미지 비율 · 장수 — '묻기'를 고르면 GPT 가 만들기 전에 어떤 비율로 할지 물어봅니다" data-en-tip="Image ratio · count — with 'Ask', GPT asks which ratio to use before making an image"><button data-r="ask" data-en="Ask">묻기</button><button data-r="16:9" class="on">16:9</button><button data-r="1:1">1:1</button><button data-r="9:16">9:16</button><button data-r="4:3">4:3</button><button data-r="3:4">3:4</button><select id="imgCount" title="장수" data-en-title="Count"><option value="1" data-en="1 image">1장</option><option value="2" data-en="2 images">2장</option><option value="3" data-en="3 images">3장</option><option value="4" data-en="4 images">4장</option></select></span>
-          <input class="workdir" id="workdir"><button class="webtog gear tip" id="extraDirsBtn" hidden data-tip="📁＋ 추가 폴더 — 작업 폴더 말고도 함께 읽고 고칠 폴더를 더 지정합니다 (최대 10개, ; 로 구분).&#10;명령 실행 위치·HANDOFF.md·Git 저장점은 첫 번째 작업 폴더 기준입니다." data-en-tip="📁＋ Additional folders — more folders to read and edit besides the working folder (up to 10, separated by ;).&#10;Commands, HANDOFF.md and the Git checkpoint still use the main working folder.">📁＋</button><input class="workdir" id="extraDirs" placeholder="추가 폴더 — 여러 개는 ; 로 구분 (예: D:\shared; E:\assets)" data-en-placeholder="Additional folders — separate with ; (e.g. D:\shared; E:\assets)"><button class="webtog gear" id="cmdManage" hidden title="명령 실행 허용 목록" data-en-title="Command allowlist">🛡</button><button class="webtog tip" id="handoffToggle" hidden data-tip="📝 인수인계 기록 — 작업 모드가 끝나면 작업 폴더의 HANDOFF.md 에 요청·상태·바뀐 파일·세션·결과 요약을 덧붙입니다.&#10;Claude 데스크톱 앱에서 'HANDOFF.md 마지막 항목 보고 이어서 해줘'라고 하면 이어받습니다. 파일을 읽기만 한 질문은 기록하지 않습니다.&#10;⚠ 웹 서버가 그대로 공개하는 폴더(예: 운영 중인 사이트 폴더)라면 끄세요." data-en-tip="📝 Handoff log — after a Work-mode task, appends the request, status, changed files, session and result summary to HANDOFF.md in the working folder.&#10;In the Claude desktop app, say 'read the last entry of HANDOFF.md and continue'. Read-only questions are not logged.&#10;⚠ Turn it off for folders a web server publishes as-is (e.g. a live site folder).">📝 인수인계 켬</button><button class="webtog tip" id="fullAccessBtn" hidden data-tip="전체 권한 모드 — 이 대화의 Claude 작업 실행에서만, 명령·파일 수정·작업 폴더 밖 접근을 묻지 않고 실행합니다 (Claude Code bypassPermissions).&#10;기본은 꺼짐이며 이 대화에만 적용됩니다. MCP 도구는 지금처럼 '항상 허용'한 것만 바로 실행됩니다." data-en-tip="Full access mode — only for Claude's Work-mode runs in this chat: commands, file edits and access outside the working folder run without asking (Claude Code bypassPermissions).&#10;Off by default and applies to this chat only. MCP tools still run only if you marked them 'Always allow'.">🔓 전체 권한 끔</button><button class="webtog gear tip" id="claudeMdBtn" hidden data-tip="CLAUDE.md 준비 — 작업 폴더에 CLAUDE.md 가 없으면 틀을 만들고, 있으면 'HANDOFF.md 에 기록' 규칙만 덧붙입니다.&#10;Claude Code(데스크톱 앱·터미널·Council 작업 모드)는 이 파일을 자동으로 읽습니다." data-en-tip="Prepare CLAUDE.md — creates a template if the working folder has none, otherwise only appends the 'log to HANDOFF.md' rule.&#10;Claude Code (desktop app, terminal, Council Work mode) reads this file automatically.">📄</button>
+          <input class="workdir" id="workdir" list="recentDirs" autocomplete="off"><datalist id="recentDirs"></datalist><button class="webtog gear tip" id="extraDirsBtn" hidden data-tip="📁＋ 추가 폴더 — 작업 폴더 말고도 함께 읽고 고칠 폴더를 더 지정합니다 (최대 10개, ; 로 구분).&#10;명령 실행 위치·HANDOFF.md·Git 저장점은 첫 번째 작업 폴더 기준입니다." data-en-tip="📁＋ Additional folders — more folders to read and edit besides the working folder (up to 10, separated by ;).&#10;Commands, HANDOFF.md and the Git checkpoint still use the main working folder.">📁＋</button><input class="workdir" id="extraDirs" placeholder="추가 폴더 — 여러 개는 ; 로 구분 (예: D:\shared; E:\assets)" data-en-placeholder="Additional folders — separate with ; (e.g. D:\shared; E:\assets)"><button class="webtog gear" id="cmdManage" hidden title="명령 실행 허용 목록" data-en-title="Command allowlist">🛡</button><button class="webtog tip" id="handoffToggle" hidden data-tip="📝 인수인계 기록 — 작업 모드가 끝나면 작업 폴더의 HANDOFF.md 에 요청·상태·바뀐 파일·세션·결과 요약을 덧붙입니다.&#10;Claude 데스크톱 앱에서 'HANDOFF.md 마지막 항목 보고 이어서 해줘'라고 하면 이어받습니다. 파일을 읽기만 한 질문은 기록하지 않습니다.&#10;⚠ 웹 서버가 그대로 공개하는 폴더(예: 운영 중인 사이트 폴더)라면 끄세요." data-en-tip="📝 Handoff log — after a Work-mode task, appends the request, status, changed files, session and result summary to HANDOFF.md in the working folder.&#10;In the Claude desktop app, say 'read the last entry of HANDOFF.md and continue'. Read-only questions are not logged.&#10;⚠ Turn it off for folders a web server publishes as-is (e.g. a live site folder).">📝 인수인계 켬</button><button class="webtog tip" id="fullAccessBtn" hidden data-tip="전체 권한 모드 — 이 대화의 Claude 작업 실행에서만, 명령·파일 수정·작업 폴더 밖 접근을 묻지 않고 실행합니다 (Claude Code bypassPermissions).&#10;기본은 꺼짐이며 이 대화에만 적용됩니다. MCP 도구는 지금처럼 '항상 허용'한 것만 바로 실행됩니다." data-en-tip="Full access mode — only for Claude's Work-mode runs in this chat: commands, file edits and access outside the working folder run without asking (Claude Code bypassPermissions).&#10;Off by default and applies to this chat only. MCP tools still run only if you marked them 'Always allow'.">🔓 전체 권한 끔</button><button class="webtog gear tip" id="claudeMdBtn" hidden data-tip="CLAUDE.md 준비 — 작업 폴더에 CLAUDE.md 가 없으면 틀을 만들고, 있으면 'HANDOFF.md 에 기록' 규칙만 덧붙입니다.&#10;Claude Code(데스크톱 앱·터미널·Council 작업 모드)는 이 파일을 자동으로 읽습니다." data-en-tip="Prepare CLAUDE.md — creates a template if the working folder has none, otherwise only appends the 'log to HANDOFF.md' rule.&#10;Claude Code (desktop app, terminal, Council Work mode) reads this file automatically.">📄</button>
         </div>
         <div class="models" id="models">
           <label><span data-en="GPT model (Codex CLI)">GPT 모델 (Codex CLI)</span>
@@ -346,7 +346,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.29.6'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.29.7'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -713,7 +713,7 @@ function openInClaudeApp(item) {
 // 멈춘 Claude 세션을 이어서 실행할 수 있는가: Claude 단독 작업, 또는 토론+작업에서 Claude 가 실행한 단계(구현·수정)
 // (예전에는 토론에서 막히면 토론 전체를 처음부터 다시 해서 토큰이 크게 들었다)
 const canResume = (item, q) => !!item.claude_session && item.model === 'Claude' && ((q.target || 'claude') === 'claude' || [3, 5].includes(item.round));
-function restoreMode(q) { if (q.mode === 'image' || q.chat_image) { setMode('chat'); setChatImage(true); if (S.target !== 'gpt') setTarget('gpt'); return; } if (['work', 'edit'].includes(q.mode)) { setMode('work'); if (q.workdir) $('#workdir').value = q.workdir; if (Array.isArray(q.extra_dirs)) { $('#extraDirs').value = q.extra_dirs.join('; '); updateExtraDirsUI(); } } }
+function restoreMode(q) { if (q.mode === 'image' || q.chat_image) { setMode('chat'); setChatImage(true); if (S.target !== 'gpt') setTarget('gpt'); return; } if (['work', 'edit'].includes(q.mode)) { setMode('work'); if (q.workdir) $('#workdir').value = q.workdir; if (Array.isArray(q.extra_dirs)) { $('#extraDirs').value = q.extra_dirs.join('; '); updateExtraDirsUI(); } saveDirs(S.current); } }
 function cmdDenialCard(item, index) {
   if (item.cmd_denials.every(d => d.still_blocked)) return stillBlockedCard(item);
   const c = el('div', 'mcpdeny'), prefixes = [...new Set(item.cmd_denials.flatMap(d => d.prefixes || []))];
@@ -1148,7 +1148,7 @@ async function openConversation(id, focusIndex) {
     if (S.current !== id) S.renderTurns = RENDER_TURNS;  // 다른 대화를 열면 다시 최근 묶음만
     const switched = S.current !== id; if (switched) stashInput(S.current);  // 떠나는 대화의 입력은 그 대화에 남겨 둔다
     S.current = id; S.meta = data.meta; S.items = data.items; updateFullAccessUI();
-    if (switched) restoreInput(id);
+    if (switched) { restoreInput(id); restoreDirs(id, data.items); }
     if (focusIndex != null) {  // 검색으로 오래된 메시지로 이동할 때는 그 위치까지 그린다
       const need = S.items.slice(focusIndex).filter(x => x.role === 'user').length + 1;
       S.renderTurns = Math.max(S.renderTurns || RENDER_TURNS, need);
@@ -1438,7 +1438,33 @@ function setMode(m) { if (m !== 'work') m = 'chat';
   S.mode = m; store.set('councilMode', m); document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); $('#workdir').classList.toggle('show', m === 'work'); $('#cmdManage').hidden = m !== 'work'; $('#extraDirsBtn').hidden = m !== 'work'; updateExtraDirsUI(); if ($('#chatImageToggle')) $('#chatImageToggle').hidden = m !== 'chat'; if (typeof updateFullAccessUI === 'function' && $('#fullAccessBtn')) setTimeout(updateFullAccessUI); $('#handoffToggle').hidden = m !== 'work'; $('#claudeMdBtn').hidden = m !== 'work'; syncImgOpts(); if ($('#executor')) syncExecutor(); $('#workdir').placeholder = T('작업 폴더 (예: D:\\my-project) — 이 폴더에서 파일을 만들고 고치고 명령을 실행합니다', 'Working folder (e.g. D:\\my-project) — files are created/edited and commands run here'); $('#q').placeholder = m === 'work' ? T('할 일을 적어 주세요 — 예: 이 폴더에 Flask 서버를 만들고 실행해줘 (Enter 보내기 · Shift+Enter 줄바꿈)', 'Describe the task — e.g. create a Flask server in this folder and run it (Enter to send · Shift+Enter for a new line)') : T('질문을 입력하세요 · 📎·끌어다 놓기·Ctrl+V로 JSON·이미지·영상 첨부 (Enter 보내기 · Shift+Enter 줄바꿈)', 'Ask anything · attach JSON, images or video with 📎, drag & drop or Ctrl+V (Enter to send · Shift+Enter for a new line)'); }
 // 🎨 비율·장수: 대화 모드에서 🎨 이미지를 켰을 때만
 function syncImgOpts() { $('#imgOpts').hidden = !(S.mode === 'chat' && S.chatImage); }
-$('#workdir').addEventListener('input', () => store.set('councilWorkdir', $('#workdir').value.trim()));
+// 📁 작업 폴더·추가 폴더는 대화마다 따로 기억 (다른 대화로 옮기면 그 대화의 폴더로 바뀜, 새 대화는 비어 있음)
+const DIRS_KEY = 'councilConvDirs', DIRS_MAX = 300, RECENT_KEY = 'councilRecentDirs';
+function readDirs() { try { return JSON.parse(store.get(DIRS_KEY) || '{}') || {}; } catch { return {}; } }
+function saveDirs(id) {
+  if (!id) return; const m = readDirs(), w = $('#workdir').value.trim(), x = $('#extraDirs').value.trim();
+  delete m[id]; if (w || x) m[id] = { w, x, t: Date.now() };
+  const keys = Object.keys(m); if (keys.length > DIRS_MAX) keys.sort((a, b) => (m[a].t || 0) - (m[b].t || 0)).slice(0, keys.length - DIRS_MAX).forEach(k => delete m[k]);
+  try { store.set(DIRS_KEY, JSON.stringify(m)); } catch {}
+}
+function restoreDirs(id, items) {
+  let d = readDirs()[id];
+  if (!d) {  // 이 화면에서 정한 적이 없으면 그 대화에서 마지막으로 쓴 작업 폴더 (다른 PC·브라우저에서 보낸 기록 포함)
+    const q = [...(items || [])].reverse().find(x => x.role === 'user' && x.workdir);
+    d = q ? { w: q.workdir, x: Array.isArray(q.extra_dirs) ? q.extra_dirs.join('; ') : '' } : { w: '', x: '' };
+  }
+  $('#workdir').value = d.w || ''; $('#extraDirs').value = d.x || ''; S.extraOpen = false; S.rootOk = false; updateExtraDirsUI();
+}
+function rememberRecentDir(w) {  // 최근에 쓴 작업 폴더 → 입력칸 자동 완성 목록
+  if (!w) return; let r = []; try { r = JSON.parse(store.get(RECENT_KEY) || '[]'); } catch {}
+  r = [w, ...r.filter(x => x.toLowerCase() !== w.toLowerCase())].slice(0, 12);
+  try { store.set(RECENT_KEY, JSON.stringify(r)); } catch {} fillRecentDirs(r);
+}
+function fillRecentDirs(r) {
+  if (!r) { try { r = JSON.parse(store.get(RECENT_KEY) || '[]'); } catch { r = []; } }
+  const dl = $('#recentDirs'); if (dl) dl.replaceChildren(...r.map(v => { const o = el('option'); o.value = v; return o; }));
+}
+$('#workdir').addEventListener('input', () => saveDirs(S.current));
 // 📁＋ 작업 모드 추가 폴더: ';' 또는 줄바꿈으로 구분. 기준(명령 실행·HANDOFF·저장점)은 작업 폴더
 function extraDirsList() { return $('#extraDirs').value.split(/[;\n]+/).map(x => x.trim().replace(/^"+|"+$/g, '').trim()).filter(Boolean); }
 function updateExtraDirsUI() {
@@ -1447,7 +1473,7 @@ function updateExtraDirsUI() {
   $('#extraDirs').classList.toggle('show', S.mode === 'work' && (!!S.extraOpen || n > 0));
 }
 $('#extraDirsBtn').addEventListener('click', () => { S.extraOpen = !S.extraOpen; updateExtraDirsUI(); if ($('#extraDirs').classList.contains('show')) $('#extraDirs').focus(); });
-$('#extraDirs').addEventListener('input', () => { store.set('councilExtraDirs', $('#extraDirs').value.trim()); updateExtraDirsUI(); });
+$('#extraDirs').addEventListener('input', () => { saveDirs(S.current); updateExtraDirsUI(); });
 document.querySelectorAll('#imgOpts button').forEach(b => b.onclick = () => { S.imgRatio = b.dataset.r; store.set('councilImgRatio', b.dataset.r);
   document.querySelectorAll('#imgOpts button').forEach(x => x.classList.toggle('on', x === b)); });
 $('#imgCount').onchange = () => store.set('councilImgCount', $('#imgCount').value);
@@ -1547,6 +1573,7 @@ async function send() {
   }
   if (!S.current) await newConversation();
   const convId = S.current, box = $('#msgs');
+  if (S.mode === 'work') { saveDirs(convId); rememberRecentDir($('#workdir').value.trim()); }
   if (!S.items.length) box.innerHTML = '';
   const pend = pendingEl(T('대화 맥락을 준비하는 중', 'Preparing conversation context')); pend.dataset.live = '1'; box.append(pend); scrollBottom();
   setRun(convId, { pend, status: T('보내는 중', 'Sending') });
@@ -1952,8 +1979,8 @@ window.addEventListener('hashchange', () => { const id = (location.hash.match(/^
   applyStaticLang(); setupLangButton(); setupNotifyButton();
   bindModel($('#gptModel'), $('#gptCustom'), 'councilGptModel');
   bindModel($('#claudeModel'), $('#claudeCustom'), 'councilClaudeModel');
-  $('#workdir').value = store.get('councilWorkdir') || '';
-  $('#extraDirs').value = store.get('councilExtraDirs') || '';
+  fillRecentDirs();
+  { const w0 = store.get('councilWorkdir'); if (w0) { rememberRecentDir(w0); store.set('councilWorkdir', ''); } }  // 예전(대화 공통) 작업 폴더 → 최근 목록으로
   S.imgRatio = ({ square:'1:1', landscape:'16:9', portrait:'9:16' })[store.get('councilImgRatio')] || store.get('councilImgRatio') || '16:9';
   if (!document.querySelector(`#imgOpts button[data-r="${S.imgRatio}"]`)) S.imgRatio = '16:9'; document.querySelectorAll('#imgOpts button').forEach(x => x.classList.toggle('on', x.dataset.r === S.imgRatio));
   $('#imgCount').value = store.get('councilImgCount') || '1';
