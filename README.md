@@ -2,7 +2,7 @@
 
 **🇰🇷 한국어** · [🇺🇸 English](#english)
 
-> **현재 버전: V0.29.7** (2026-11-27) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
+> **현재 버전: V0.29.8** (2026-11-27) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
 
 하나의 채팅 화면에서 질문마다 **GPT / Claude / 토론(Discussion)** 을 골라 답을 받는 로컬 멀티모델 채팅 앱입니다.
 각 PC에서 **구독 계정으로 로그인한 Codex CLI(GPT)와 Claude Code CLI(Claude)** 를 사용하며, API 키는 쓰지 않습니다.
@@ -11,11 +11,11 @@
 
 | 버전 | 날짜 | 주요 변경 |
 |---|---|---|
+| [V0.29.8](CHANGELOG.md#v0298-2026-12-07) | 12-07 | ⚙ **기본 기능을 환경설정으로** — 이미지·웹 검색·MCP 기본 켬 (GPT·Claude 앱처럼) |
 | [V0.29.7](CHANGELOG.md#v0297-2026-12-07) | 12-07 | 📁 **작업 폴더를 대화마다 따로** — 새 대화는 비어 있고, 최근 폴더 자동 완성 |
 | [V0.29.6](CHANGELOG.md#v0296-2026-12-07) | 12-07 | 💬 **여러 대화 동시 진행** — 한 대화가 작업 중이어도 다른 대화에서 보내기, 목록에 진행 중 표시 |
 | [V0.29.5](CHANGELOG.md#v0295-2026-12-07) | 12-07 | 🐛 토론의 작성(초안 → 검토) 흐름에서도 GPT 생성 이미지 표시 |
 | [V0.29.4](CHANGELOG.md#v0294-2026-12-04) | 12-04 | 🎨 **토론 모드에서도 GPT 생성 이미지 바로 표시** — 결론 카드에도 이미지, 로컬 이미지 경로는 미리보기 링크 |
-| [V0.29.3](CHANGELOG.md#v0293-2026-11-27) | 11-27 | 📍 **작업 중 중간 보고** — 끝난 것·지금 하는 것·남은 것·예상 시간을 진행 표시 위에 고정 |
 
 이전 버전은 [CHANGELOG.md](CHANGELOG.md)에서 볼 수 있습니다.
 
@@ -44,7 +44,7 @@
 - **ComfyUI 워크플로우 JSON 분석** — 노드·색상 등급(MUST/SHOULD)·모델 파일을 코드가 먼저 정리해 정확하게 분석
 - **이미지·영상 분석** — 끌어다 놓기·Ctrl+V 붙여넣기, 영상은 프레임 12장으로 분석
 - **🛠 작업 모드** — Claude Code·Codex처럼 작업 폴더에서 폴더·파일 만들기, 코드 작성, 명령 실행(설치·서버 실행 등). 명령은 허용 목록 + 승인
-- **🌐 웹 검색** — 최신 정보·공식 문서 확인이 필요할 때 켜기
+- **🌐 웹 검색** — 기본으로 켜져 있음 (⚙ 환경설정에서 끄기)
 - **🔌 MCP** — Claude에 연결된 도구(Higgsfield·Notion 등) 사용, 허용한 도구만 실행
 - **🌐 한국어 / English** — 왼쪽 위 `EN` / `한국어` 버튼으로 화면 언어 전환 (처음에는 브라우저 언어를 따름)
 - **대화 관리** — 자동 제목, 보관·휴지통, 전체 검색, 긴 대화 자동 요약
@@ -202,7 +202,7 @@ GitHub의 최신 버전을 받는 방법은 두 가지입니다. 대화 기록�
 
 ### 🎨 대화 중 이미지 (대화 모드)
 예전 🎨 이미지 모드는 V0.26.0 에서 대화 모드로 합쳐졌습니다 (모드 버튼은 💬 대화 · 🛠 작업 두 개).
-- 대화 모드 입력창 위 **🎨 이미지 켬** → 대상이 GPT 로 바뀌고, 대화하다가 "○○ 그려줘"라고 하면 GPT 가 바로 만들어 **이 대화에 보여 줍니다**.
+- 기본으로 켜져 있습니다 (⚙ 환경설정 → 기본 기능에서 끄기). GPT 나 토론에게 대화하다가 "○○ 그려줘"라고 하면 GPT 가 바로 만들어 **이 대화에 보여 줍니다**.
 - 켜면 옆에 **비율**(**16:9** 기본 · 1:1 · 9:16 · 4:3 · 3:4 · **묻기**)과 **장수**(1~4장)가 나타납니다.
   **묻기**를 고르면 비율을 말하지 않은 새 이미지는 GPT 가 만들기 전에 어떤 비율로 할지 먼저 물어봅니다.
   실제 크기는 이미지 모델이 지원하는 크기 중 가장 가까운 것으로 만들어지며, 이미지 아래에 픽셀 크기(예: `1536×1024`)가 표시됩니다.
@@ -266,7 +266,7 @@ GitHub의 최신 버전을 받는 방법은 두 가지입니다. 대화 기록�
 더 아끼는 습관: 사실 확인·간단한 질문은 단독 (토론은 합의하면 3번, 작성 요청은 2번으로 끝남) · MCP 는 쓸 때만 켜기(켜 두면 매번 도구 설명이 붙음) · 주제가 바뀌면 **↪ 새 대화로 이어가기**.
 
 ### 🌐 웹 검색
-- 입력창 위 **웹 검색 켬/끔**. 켜면 GPT(Codex `--search`)·Claude(WebSearch·WebFetch)가 웹을 검색하고 출처를 밝힙니다.
+- 기본으로 켜져 있고 **⚙ 환경설정 → 기본 기능**에서 끌 수 있습니다. 켜져 있으면 GPT(Codex `--search`)·Claude(WebSearch·WebFetch)가 웹을 검색하고 출처를 밝힙니다.
 - 가격·API·약관처럼 바뀔 수 있는 정보에 켜세요. 답변 시간과 사용량이 늘어납니다.
 
 ### 🔌 MCP (연결된 도구)
@@ -382,7 +382,7 @@ ZIP 안의 `__MACOSX`·`.git`·`node_modules`, 폴더 밖을 가리키는 경로
 
 # 🇺🇸 AI Council (English)
 
-> **Current version: V0.29.7** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
+> **Current version: V0.29.8** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
 
 **Ask GPT, Claude, or both at once — from one local chat window, using the subscriptions you already pay for.**
 
@@ -452,7 +452,7 @@ Clone with `git` (not ZIP) so the built-in updater works.
 - **📁＋ Additional folders** (Work mode): click 📁＋ next to the working folder to add more folders to read and edit (separate with `;`, up to 10; `--add-dir` for Claude and Codex). Commands, `HANDOFF.md` and the Git checkpoint still use the main working folder.
 - **Target**: GPT · Claude · Discussion (both debate → neutral conclusion; *Show debate rounds* expands each round)
 - **Work mode**: if a command is blocked even though it is allowed (Claude Code's own safety checks: paths outside the working folder, a whole drive as the working folder, protected folders), Council shows the reason instead of repeating the same approval card; use a project folder (e.g. `D:\VQC`) rather than a whole drive. The approval card offers **🧰 Allow all dev commands / file copy/move and run again** when the blocked command belongs to one of those groups, so you get asked less next time. When a command or MCP tool is blocked, Claude **pauses right there** (⏸, nothing after it runs) and a 🛡 card appears — **Allow once and run again** / **Always allow and run again** resumes the same Claude session from that step (also for the executor step in Discussion + Work, without rerunning the discussion). Approve soon: within about an hour the earlier history is read from cache. Time limit: Claude keeps going while it reports progress; it stops after 15 minutes with no progress or 60 minutes in total, and **↪ Continue** resumes the same session (work is not thrown away). Manage the allowlist with **🛡** next to the folder. In a Git repository you can review changes and **✅ Commit** or **↩ Revert**; with uncommitted changes you choose **Create checkpoint and start** or **Continue without**.
-- **💰 Saver on/off** (fewer tokens: see Features), **Web search on/off**, **Claude MCP / GPT MCP on/off** (⚙ manages Claude's always-allowed tools), **Run: Claude / Run: GPT** in Discussion + Work, **Models ▾** to pin model versions
+- **💰 Saver on/off** (fewer tokens: see Features), **⚙ Settings → Default features** turns Images, Web search, Claude MCP and GPT MCP on/off (all on by default, like the GPT/Claude apps; 🔌 Manage MCP tools is there too), **Run: Claude / Run: GPT** in Discussion + Work, **Models ▾** to pin model versions
 - **⤓ MD** downloads one answer; **Chat_md** downloads the whole chat; **■ Stop** (or Esc) stops generating
 - **📁 Per-chat working folder**: the working folder and additional folders are remembered per chat. New chats start empty; the working-folder box suggests recently used folders.
 - **💬 Parallel chats**: while one chat is answering or working you can send in another chat right away. Running chats get a spinner in the list, and their live progress is still there when you come back. ■ Stop only stops the chat you are viewing.

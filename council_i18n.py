@@ -51,6 +51,7 @@ PAIRS: list[tuple[str, str]] = [
     ("작업 폴더를 찾을 수 없습니다: {x}", "Working folder not found: {x}"),
     ("추가 폴더를 찾을 수 없습니다: {x}", "Additional folder not found: {x}"),
     ("이미지 저장 폴더는 전체 경로로 입력하세요 (예: D:\\images).", "Enter the full path of the image folder (e.g. D:\\images)."),
+    ("기본 기능 설정 형식이 올바르지 않습니다.", "Invalid default features setting."),
     ("이미지 저장 폴더를 만들 수 없습니다: {x}", "Cannot create the image folder: {x}"),
     ("바로가기를 만들지 못했습니다: {x}", "Could not create the shortcut: {x}"),
     ("바로가기 만들기는 Windows·Mac 에서만 지원합니다.", "Shortcuts are only supported on Windows and Mac."),

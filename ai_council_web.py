@@ -58,7 +58,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.29.7"
+VERSION = "0.29.8"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -525,6 +525,8 @@ class Handler(BaseHTTPRequestHandler):
                     settings.set_image_dir(str(body.get("image_dir") or ""))
                 if "window_mode" in body:
                     settings.set_window_mode(str(body.get("window_mode") or ""))
+                if "features" in body:
+                    settings.set_features(body.get("features"))
                 self.send_json(settings.state())
             elif path == "/api/shortcuts":  # 🖥 실행 바로가기 만들기 (Windows: 바탕화면·시작 메뉴, Mac: 응용 프로그램)
                 try:

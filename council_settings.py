@@ -2,6 +2,8 @@
 
 - image_dir: 🎨 대화 중 이미지 저장 폴더. 비우면 기본값 = Council 폴더의 image (예: D:\\AI-Council\\image)
 - window_mode: 🖥 Council 을 열 때 app(앱 창, 기본) | browser(브라우저 탭)
+- features: 기본 기능 켬/끔 (GPT·Claude 앱처럼 기본은 모두 켬) — image(🎨 대화 중 이미지), web(🌐 웹 검색),
+  mcp_claude(🔌 Claude MCP), mcp_gpt(🔌 GPT MCP). 입력창 위 버튼 대신 ⚙ 환경설정에서 바꾼다.
 """
 from __future__ import annotations
 
@@ -53,12 +55,31 @@ class Settings:
             data["window_mode"] = "browser" if value == "browser" else "app"
             self._save(data)
 
+    FEATURES = ("image", "web", "mcp_claude", "mcp_gpt")
+
+    def features(self) -> dict:
+        saved = self._load().get("features")
+        saved = saved if isinstance(saved, dict) else {}
+        return {k: bool(saved.get(k, True)) for k in self.FEATURES}
+
+    def set_features(self, value: dict) -> None:
+        if not isinstance(value, dict):
+            raise ValueError("기본 기능 설정 형식이 올바르지 않습니다.")
+        with _lock:
+            data = self._load()
+            cur = data.get("features") if isinstance(data.get("features"), dict) else {}
+            for k in self.FEATURES:
+                if k in value:
+                    cur[k] = bool(value[k])
+            data["features"] = cur
+            self._save(data)
+
     def state(self) -> dict:
         from council_app import find_app_browser
         custom = str(self._load().get("image_dir") or "").strip()
         exe = find_app_browser()
         return {"image_dir": custom or str(default_image_dir()), "image_dir_default": str(default_image_dir()),
-                "image_dir_custom": bool(custom), "window_mode": self.window_mode(),
+                "image_dir_custom": bool(custom), "window_mode": self.window_mode(), "features": self.features(),
                 "app_browser": Path(exe).stem if exe else "",
                 "shortcuts_supported": os.name == "nt" or sys.platform == "darwin"}
 

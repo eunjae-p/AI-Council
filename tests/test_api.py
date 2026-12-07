@@ -861,6 +861,12 @@ ok(_code(str(ROOT/"assets"/"council.png"))==404 and _code(str(tmp/"dbgcodex"/"x.
 ci = post("/api/conversations")["id"]; outd = tmp/"imgout"
 os.environ["CODEX_HOME"] = str(tmp/"nocodex")
 st = get("/api/settings"); ok(st["image_dir"]==str(tmp/"image") and not st["image_dir_custom"], f"settings default image folder {st}")
+# ⚙ 기본 기능: 이미지·웹 검색·MCP 기본은 모두 켬, 환경설정에서 바꿈 (data/settings.json)
+ok(st["features"]=={"image":True,"web":True,"mcp_claude":True,"mcp_gpt":True}, f"default features all on {st.get('features')}")
+st = post("/api/settings", {"features":{"web":False,"mcp_gpt":False,"bogus":True}})
+ok(st["features"]=={"image":True,"web":False,"mcp_claude":True,"mcp_gpt":False} and "bogus" not in json.loads((w.store.data_dir/"settings.json").read_text(encoding="utf-8"))["features"], f"features saved {st['features']}")
+ok(post("/api/settings", {"features":"on"})[0]==400, "features must be an object")
+post("/api/settings", {"features":{"web":True,"mcp_gpt":True}})
 ok(post("/api/settings", {"image_dir":"relative/path"})[0]==400, "settings: image folder must be a full path")
 st = post("/api/settings", {"image_dir":str(outd)}); ok(st["image_dir_custom"] and outd.is_dir(), "settings: custom image folder created and saved")
 ok(json.loads((w.store.data_dir/"settings.json").read_text(encoding="utf-8"))["image_dir"]==str(outd.resolve()), "settings stored in data/settings.json")
