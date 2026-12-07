@@ -831,6 +831,13 @@ ok(g1 and len(g1[0].get("gen_images") or [])==1 and "generated_images" not in g1
    and pathlib.Path(g1[0]["saved_files"][0]).is_file(), f"debate: GPT image shown + saved, path link stripped {g1 and g1[0]}")
 ok(its[-1]["model"]=="Council" and len(its[-1].get("gen_images") or [])==1, "debate: conclusion card shows the image too")
 ok(not [x for x in its if x.get("model")=="Claude" and x.get("gen_images")], "debate: Claude answers get no images")
+# 작성(초안 → 검토) 흐름: GPT 초안이 만든 이미지도 표시 (V0.29.5 — 초안 호출에 post 가 있어 빠지던 문제)
+cdw = post("/api/conversations")["id"]
+post("/api/chat", {"question":"DEBATE_IMG 우리 서비스 시안 이미지 만들어줘","conversation_id":cdw,"target":"both","mode":"chat"}, raw=True)
+its = get("/api/conversation?id="+cdw)["items"]
+gd = [x for x in its if x.get("model")=="GPT" and x.get("flow")=="write"]
+ok(gd and len(gd[0].get("gen_images") or [])==1 and "generated_images" not in gd[0]["content"], f"write flow: GPT draft image shown {gd and gd[0]}")
+ok(its[-1]["model"]=="Council" and its[-1].get("flow")=="write" and len(its[-1].get("gen_images") or [])==1, f"write flow: final card shows the image {its[-1]}")
 src = next((tmp/"dbgcodex"/"generated_images").rglob("*.png"))
 r = urllib.request.urlopen(B + "/api/localimage?path=" + urllib.parse.quote("/" + str(src).replace(chr(92), "/")))
 ok(r.status==200 and r.headers["Content-Type"]=="image/png", "localimage serves Codex generated image (leading slash ok)")

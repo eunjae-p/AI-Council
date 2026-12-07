@@ -58,7 +58,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.29.4"
+VERSION = "0.29.5"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -997,7 +997,7 @@ class Handler(BaseHTTPRequestHandler):
                 run_info["codex_effort"] = "low"  # 대화 모드에서만 적용 (council_core)
             call_mode = call_mode or mode
             # 🎨 토론 중 GPT 가 이미지 도구로 만든 이미지도 단독 대화처럼 화면 표시 + 저장 폴더로
-            img_watch = discussion and which == "gpt" and post is None and call_mode not in ("work", "edit")
+            img_watch = discussion and which == "gpt" and call_mode not in ("work", "edit")  # 토론·작성(초안→검토) 모두
             img_before = council_image.snapshot(council_image.codex_image_dir()) if img_watch else None
             try:
                 answer = call_model(which, model, prompt, call_mode, wd or workdir, timeout=timeout, info=run_info, cancel=token,
@@ -1056,7 +1056,7 @@ class Handler(BaseHTTPRequestHandler):
                 claude_session=run_info.get("claude_session") if which == "claude" and call_mode in ("work",) else None,
                 resumed=True if resume else None,
                 paused=run_info.get("paused") or None,  # True: 승인이 필요해 멈춤 · "timeout": 시간 제한으로 멈춤 (둘 다 이어서 진행 가능)
-                **(post(answer) if post else img_extra),
+                **{**img_extra, **(post(answer) if post else {})},
             )
             produced.append(item)
             return answer, item

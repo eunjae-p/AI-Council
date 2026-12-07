@@ -31,7 +31,7 @@ if ("Image generation task" in p or ("Images in this chat" in p and "IMG_REQ" in
         (d / ("ig_%d_%d.png" % (time.time_ns(), i))).write_bytes(data)
         if m and not os.environ.get("FAKE_NO_COPY"):
             pathlib.Path("%s_%d.png" % (m.group(1), i + 1)).write_bytes(data)
-if "DEBATE_IMG" in p.split("## Newest user question")[-1] and "independent opinion" in p:  # 토론 1라운드에서 GPT 가 스스로 이미지 도구를 씀
+if "DEBATE_IMG" in p.split("## Newest user question")[-1] and ("independent opinion" in p or "Writing task — draft" in p):  # 토론 1라운드에서 GPT 가 스스로 이미지 도구를 씀
     import base64, pathlib
     d = pathlib.Path(os.environ.get("CODEX_HOME", os.path.expanduser("~/.codex"))) / "generated_images" / "sess9"
     d.mkdir(parents=True, exist_ok=True)
