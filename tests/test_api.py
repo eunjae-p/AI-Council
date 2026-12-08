@@ -289,6 +289,39 @@ def upload(conv, path, name=None):
     r = urllib.request.Request(B+f"/api/upload?conversation_id={conv}&name="+urllib.parse.quote(name or pathlib.Path(path).name), data=data, headers={"Content-Type":"application/octet-stream"})
     try: return json.loads(urllib.request.urlopen(r).read())
     except urllib.error.HTTPError as e: return e.code, json.loads(e.read())
+# 🧩 첨부 이미지·영상 속 생성 정보(ComfyUI 워크플로우)를 경로 없이 자동으로 읽음 (V0.30.1, 데스크톱 앱처럼)
+import struct as _st, zlib as _zl
+def _chunk(t, d): return _st.pack(">I", len(d)) + t + d + _st.pack(">I", _zl.crc32(t + d) & 0xffffffff)
+_wf = {"nodes":[{"id":145,"type":"LoadImage","title":"underpaint 소스","widgets_values":["under.png","image"]},
+                {"id":7,"type":"KSampler","widgets_values":[42,"fixed",20,7,"euler","normal",1]}],
+       "links":[[1,145,0,7,3,"IMAGE"]]}
+_pr = {"7":{"class_type":"KSampler","inputs":{"seed":42}}}
+_png = (pathlib.Path(media_dir/"shot.png").read_bytes()[:-12] + _chunk(b"zTXt", b"prompt\x00\x00" + _zl.compress(json.dumps(_pr).encode()))
+        + _chunk(b"iTXt", b"workflow\x00\x00\x00\x00\x00" + json.dumps(_wf, ensure_ascii=False).encode()) + _chunk(b"IEND", b""))
+(media_dir/"F_00044_.png").write_bytes(_png)
+import council_media as _cm
+mt = _cm.embedded_metadata(media_dir/"F_00044_.png", "image")
+ok(json.loads(mt["workflow"])["nodes"][0]["id"]==145 and json.loads(mt["prompt"])["7"]["class_type"]=="KSampler", "PNG text chunks (iTXt/zTXt) read")
+(media_dir/"wf.webp").write_bytes(b"RIFF\x00\x00\x00\x00WEBPEXIFxxxxMM\x00*workflow:" + json.dumps(_wf).encode() + b"\x00prompt:" + json.dumps(_pr).encode() + b"\x00")
+mt = _cm.embedded_metadata(media_dir/"wf.webp", "image")
+ok("workflow" in mt and json.loads(mt["prompt"])["7"]["inputs"]["seed"]==42, "WebP EXIF workflow/prompt read")
+_sp.run(["ffmpeg","-v","error","-i",str(media_dir/"clip.mp4"),"-c","copy","-metadata","comment="+json.dumps({"prompt":_pr,"workflow":_wf}),str(media_dir/"vhs.mp4")], check=True)
+mt = _cm.embedded_metadata(media_dir/"vhs.mp4", "video")
+ok(json.loads(mt["workflow"])["nodes"][0]["type"]=="LoadImage" and "prompt" in mt, f"video comment workflow read {list(mt)}")
+ok(_cm.embedded_metadata(media_dir/"shot.png", "image") == {}, "plain PNG: no metadata")
+cwf = post("/api/conversations")["id"]
+pi = upload(cwf, media_dir/"F_00044_.png")
+open(os.environ["FAKE_LOG"],"w").close()
+post("/api/chat", {"question":"#145 underpaint 소스가 어디 연결됐는지 봐줘","conversation_id":cwf,"target":"claude","attachments":[{"name":"F_00044_.png","upload":pi["id"]}]}, raw=True)
+log = open(os.environ["FAKE_LOG"]).read()
+ok("contains its ComfyUI workflow" in log and "underpaint 소스" in log and "LoadImage" in log and "Executed values (API 'prompt' metadata)" in log,
+   "attached ComfyUI PNG: workflow summary + raw JSON go to the model without a path")
+att = get("/api/conversation?id="+cwf)["items"][0]["attachments"][0]
+ok("ComfyUI 워크플로우가 들어 있는 이미지" in att["summary"] and pathlib.Path(att["workflow_file"]).is_file(), "history keeps workflow summary + saved .workflow.json")
+vi = upload(cwf, media_dir/"vhs.mp4")
+open(os.environ["FAKE_LOG"],"w").close()
+post("/api/chat", {"question":"이 영상 워크플로우 봐줘","conversation_id":cwf,"target":"claude","attachments":[{"name":"vhs.mp4","upload":vi["id"]}]}, raw=True)
+ok("contains its ComfyUI workflow" in open(os.environ["FAKE_LOG"]).read(), "attached video: embedded workflow read too")
 c10 = post("/api/conversations")["id"]
 img = upload(c10, media_dir/"shot.png", "캡처 화면.png"); ok(img.get("kind")=="image" and img["id"].endswith("캡처 화면.png"), f"image upload {img}")
 open(os.environ["FAKE_LOG"],"w").close()

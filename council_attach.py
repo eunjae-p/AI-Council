@@ -126,6 +126,7 @@ def process(files: list[dict], data_dir: Path, conversation_id: str) -> list[dic
             if f["kind"] == "image":
                 item["images"] = [str(path)]
                 item["summary"] = media.image_summary(f["name"], path)
+                _embedded_metadata(item, path, "image")
             elif f["kind"] == "zip":
                 try:
                     res = archive.analyze(f["name"], path, summarize_text)
@@ -143,6 +144,7 @@ def process(files: list[dict], data_dir: Path, conversation_id: str) -> list[dic
                     item["frames"] = frames
                     item["images"] = [fr["path"] for fr in frames]
                     item["summary"] = media.video_summary(f["name"], meta, frames)
+                    _embedded_metadata(item, path, "video")
                 except (media.MediaError, OSError, ValueError) as exc:
                     item["error"] = str(exc)
                     item["summary"] = f"영상 {f['name']}: 분석 준비 실패 — {exc}"
@@ -170,10 +172,64 @@ def process(files: list[dict], data_dir: Path, conversation_id: str) -> list[dic
     return out
 
 
+def _embedded_metadata(item: dict, path: Path, kind: str) -> None:
+    """🧩 ComfyUI 결과물처럼 생성 정보가 들어 있는 이미지·영상 (V0.30.1, 데스크톱 앱처럼 자동):
+    워크플로우(노드·연결·모델·값)까지 읽어 요약·원본으로 넘긴다. 워크플로우 JSON 은 첨부 옆에 따로 저장해
+    ComfyUI 에 다시 불러올 수도 있게 한다. 붙여넣기(Ctrl+V)한 이미지는 브라우저가 메타데이터를 지워 읽을 수 없다."""
+    try:
+        meta = media.embedded_metadata(path, kind)
+    except Exception:  # 메타데이터를 못 읽어도 첨부 자체는 그대로
+        return
+    if not meta:
+        return
+    wf = meta.get("workflow") or meta.get("prompt") or ""
+    summary = summarize_text(wf, item["name"]) if wf else ""
+    if summary:
+        item["kind_detail"] = "comfyui"
+        item["content"] = wf
+        item["summary"] += ("\n🧩 ComfyUI 워크플로우가 들어 있는 " + ("영상" if kind == "video" else "이미지")
+                            + (" (UI 형식 'workflow')" if meta.get("workflow") else " (API 형식 'prompt')") + "\n" + summary)
+        if meta.get("workflow") and meta.get("prompt"):
+            item["api_prompt"] = meta["prompt"]  # 실제 실행된 값 (UI 형식에 없는 연결 결과 포함)
+        try:
+            side = path.with_name(path.stem + ".workflow.json")
+            side.write_text(wf, encoding="utf-8")
+            item["workflow_file"] = str(side)
+        except OSError:
+            pass
+        return
+    params = meta.get("parameters") or meta.get("Description") or meta.get("Comment") or ""
+    if params:  # A1111·Forge 등 생성 정보
+        item["kind_detail"] = "params"
+        item["content"] = params[:20_000]
+        item["summary"] += "\n🧩 생성 정보(parameters)가 들어 있는 " + ("영상" if kind == "video" else "이미지")
+
+
 def images_for(items: list[dict]) -> list[str]:
     """모델에 이미지로 넘길 파일 경로 (최대 media.MAX_IMAGES_PER_CALL 장)."""
     paths = [p for it in items for p in it.get("images") or [] if Path(p).is_file()]
     return paths[: media.MAX_IMAGES_PER_CALL]
+
+
+def _meta_block(parts: list, it: dict, resent: bool, per_file: int, budget: int) -> int:
+    """첨부 이미지·영상에 들어 있던 생성 정보(🧩 워크플로우 등)를 프롬프트에 붙인다. 쓴 글자 수를 돌려준다."""
+    raw = it.get("content") or ""
+    if raw and not resent:
+        limit = max(min(per_file, budget), 5_000)
+        body = raw if len(raw) <= limit else raw[:limit] + f"\n… (truncated: first {limit:,} of {len(raw):,} chars)"
+        if it.get("kind_detail") == "comfyui":
+            parts.append("This attachment contains its ComfyUI workflow (embedded metadata, read by code). The parsed summary "
+                         "above is reliable for nodes, models, values and colors; raw workflow JSON:\n```json\n" + body + "\n```")
+            if it.get("api_prompt"):
+                api = it["api_prompt"]
+                cut = 20_000
+                parts.append("Executed values (API 'prompt' metadata):\n```json\n" + (api if len(api) <= cut else api[:cut] + "\n… (truncated)") + "\n```")
+            if it.get("workflow_file"):
+                parts.append(f"The workflow JSON was also saved next to the attachment: {it['workflow_file']} (can be loaded into ComfyUI).")
+        else:
+            parts.append("Generation parameters embedded in this attachment (metadata, read by code):\n```\n" + body + "\n```")
+        return min(len(raw), limit)
+    return 0
 
 
 def prompt_block(items: list[dict], resent: bool = False, budget: int | None = None) -> str:
@@ -182,7 +238,7 @@ def prompt_block(items: list[dict], resent: bool = False, budget: int | None = N
     head = ("## Images from an earlier message in this conversation (re-attached so you can see them again)"
             if resent else "## Attached files (the user attached these to the newest question)")
     parts = [head]
-    text_items = [it for it in items if it["kind"] not in ("image", "video") and it.get("content")]
+    text_items = [it for it in items if it.get("content")]  # 🧩 생성 정보가 든 이미지·영상 포함
     budget = budget or RAW_PROMPT_BUDGET
     per_file = max(budget // max(len(text_items), 1), 5_000)
     n_image = 0
@@ -190,6 +246,7 @@ def prompt_block(items: list[dict], resent: bool = False, budget: int | None = N
         if it["kind"] == "image":
             n_image += 1
             parts.append(f"### Image #{n_image}: {it['name']}\n{it['summary']}\n(attached as image input; look at it directly)")
+            budget -= _meta_block(parts, it, resent, per_file, budget)
             continue
         if it["kind"] == "video":
             first = n_image + 1
@@ -201,6 +258,7 @@ def prompt_block(items: list[dict], resent: bool = False, budget: int | None = N
                              "flicker, continuity). Audio is not available.")
             if it.get("error"):
                 parts.append(f"(frames could not be extracted: {it['error']})")
+            budget -= _meta_block(parts, it, resent, per_file, budget)
             continue
         if it["kind"] == "zip":
             parts.append(f"### ZIP archive: {it['name']} ({it['size']:,} bytes)")
@@ -254,6 +312,8 @@ def history_records(items: list[dict]) -> list[dict]:
             rec["frames"] = it["frames"]
         if it.get("error"):
             rec["error"] = it["error"]
+        if it.get("workflow_file"):
+            rec["workflow_file"] = it["workflow_file"]
         if it.get("folder"):
             rec["folder"] = it["folder"]
             rec["count"] = it.get("count", 0)

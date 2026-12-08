@@ -352,7 +352,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.30.0'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.30.1'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -628,7 +628,10 @@ function msgEl(item, index) {
           if (att.frames && att.frames[k]) wrap.append(el('div', 't', att.frames[k].time.toFixed(1) + 's'));
           strip.append(wrap); });
         a.append(strip);
-        if (att.kind === 'video' && att.summary) { const d = el('details'); d.append(el('summary', '', T('영상 정보', 'Video info')), el('pre', '', att.summary)); a.append(d); }
+        const wfIn = /🧩/.test(att.summary || '');  // 🧩 생성 정보(ComfyUI 워크플로우 등)가 들어 있던 첨부 — 자동으로 읽어 모델에 넘김
+        if ((att.kind === 'video' || wfIn) && att.summary) { const d = el('details');
+          d.append(el('summary', '', wfIn ? T('🧩 워크플로우·생성 정보 읽음', '🧩 Workflow / generation info read') : T('영상 정보', 'Video info')), el('pre', '', att.summary));
+          if (att.workflow_file) d.append(el('div', 'muted', T('워크플로우 JSON 저장: ', 'Workflow JSON saved: ') + att.workflow_file)); a.append(d); }
         return;
       }
       if (att.kind === 'zip') {

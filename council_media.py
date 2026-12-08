@@ -144,6 +144,133 @@ def video_summary(name: str, meta: dict, frames: list[dict]) -> str:
     return "\n".join(lines)
 
 
+PNG_SIG = b"\x89PNG\r\n\x1a\n"
+PNG_TEXT_MAX = 8_000_000  # 텍스트 청크 합계 상한 (비정상 파일 보호)
+
+
+def png_text(path: Path) -> dict[str, str]:
+    """PNG 안의 글자 정보(tEXt·zTXt·iTXt)를 읽는다 — ComfyUI 는 'workflow'(UI 형식)·'prompt'(API 형식),
+    A1111·Forge 는 'parameters' 에 생성 정보를 넣는다. PNG 가 아니거나 읽을 수 없으면 빈 dict."""
+    import struct, zlib
+    out: dict[str, str] = {}
+    try:
+        with open(path, "rb") as fh:
+            if fh.read(8) != PNG_SIG:
+                return out
+            total = 0
+            while True:
+                head = fh.read(8)
+                if len(head) < 8:
+                    break
+                length, ctype = struct.unpack(">I4s", head)
+                if ctype == b"IEND" or length > PNG_TEXT_MAX:
+                    break
+                if ctype not in (b"tEXt", b"zTXt", b"iTXt"):
+                    fh.seek(length + 4, 1)  # 데이터 + CRC 건너뜀
+                    continue
+                data = fh.read(length)
+                fh.seek(4, 1)
+                total += length
+                if total > PNG_TEXT_MAX:
+                    break
+                key, _, rest = data.partition(b"\x00")
+                try:
+                    if ctype == b"tEXt":
+                        text = rest.decode("latin-1")
+                        try:  # ComfyUI 는 UTF-8 로 씀
+                            text = rest.decode("utf-8")
+                        except UnicodeDecodeError:
+                            pass
+                    elif ctype == b"zTXt":
+                        text = zlib.decompressobj().decompress(rest[1:], PNG_TEXT_MAX).decode("utf-8", "replace")
+                    else:  # iTXt: 압축 표시, 방식, 언어\0, 번역 키워드\0, 글
+                        flag, rest2 = rest[0], rest[2:]
+                        _, _, rest2 = rest2.partition(b"\x00")
+                        _, _, body = rest2.partition(b"\x00")
+                        text = (zlib.decompressobj().decompress(body, PNG_TEXT_MAX) if flag else body).decode("utf-8", "replace")
+                except (zlib.error, IndexError):
+                    continue
+                out[key.decode("latin-1", "replace")] = text
+    except OSError:
+        return {}
+    return out
+
+
+def _json_after(blob: str, key: str) -> str:
+    """'workflow:{...}' 처럼 키 뒤에 붙은 JSON 객체 하나를 잘라 낸다 (ComfyUI WebP·JPEG 의 EXIF 방식)."""
+    import re as _re
+    m = _re.search(_re.escape(key) + r"\s*:\s*\{", blob, _re.I)
+    if not m:
+        return ""
+    try:
+        obj, _ = json.JSONDecoder().raw_decode(blob[m.end() - 1:])
+        return json.dumps(obj, ensure_ascii=False)
+    except ValueError:
+        return ""
+
+
+def video_tags(path: Path) -> dict[str, str]:
+    """영상 컨테이너의 메타데이터 태그 (ComfyUI Video Combine 등은 comment·workflow·prompt 에 JSON 을 넣음)."""
+    exe = find_tool("ffprobe")
+    if not exe:
+        return {}
+    try:
+        proc = _run([exe, "-v", "error", "-show_entries", "format_tags:stream_tags", "-of", "json", str(path)], timeout=60)
+        data = json.loads(proc.stdout.decode("utf-8", "replace") or "{}")
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {}
+    tags: dict[str, str] = {}
+    for src in [(data.get("format") or {}).get("tags") or {}] + [(st or {}).get("tags") or {} for st in data.get("streams") or []]:
+        for k, v in src.items():
+            tags.setdefault(str(k), str(v))
+    return tags
+
+
+def embedded_metadata(path: Path, kind: str) -> dict[str, str]:
+    """첨부 이미지·영상에 들어 있는 생성 정보 — {workflow, prompt, parameters} 중 찾은 것.
+    PNG: 글자 청크 / WebP·JPEG: EXIF 의 'workflow:{…}'·'prompt:{…}' / 영상: 컨테이너 태그 (comment 안의 JSON 포함)."""
+    out: dict[str, str] = {}
+    path = Path(path)
+    if kind == "image":
+        if path.suffix.lower() == ".png":
+            meta = png_text(path)
+            for k in ("workflow", "prompt", "parameters"):
+                if meta.get(k):
+                    out[k] = meta[k]
+            return out
+        try:
+            with open(path, "rb") as fh:
+                blob = fh.read(PNG_TEXT_MAX * 2).decode("latin-1")
+        except OSError:
+            return out
+        for k in ("workflow", "prompt"):
+            v = _json_after(blob, k)
+            if v:
+                out[k] = v.encode("latin-1", "replace").decode("utf-8", "replace")
+        return out
+    if kind == "video":
+        tags = {k.lower(): v for k, v in video_tags(path).items()}
+        for k in ("workflow", "prompt"):
+            if tags.get(k, "").lstrip().startswith("{"):
+                out[k] = tags[k]
+        for k in ("comment", "description", "parameters"):
+            v = tags.get(k, "").strip()
+            if not v:
+                continue
+            try:
+                obj = json.loads(v)
+            except ValueError:
+                obj = None
+            if isinstance(obj, dict) and ("workflow" in obj or "prompt" in obj):
+                for kk in ("workflow", "prompt"):
+                    val = obj.get(kk)
+                    if val and kk not in out:
+                        out[kk] = val if isinstance(val, str) else json.dumps(val, ensure_ascii=False)
+            elif k == "parameters" or (k == "comment" and "Steps:" in v):
+                out.setdefault("parameters", v)
+    return out
+
+
 def image_summary(name: str, path: Path) -> str:
     size = path.stat().st_size if path.exists() else 0
     dims = ""
