@@ -8,6 +8,8 @@
 - 최근 KEEP_RECENT_CHARS 분량은 요약하지 않고 원문으로 남긴다.
 - 요약 실패 시 meta에 오류만 기록하고 원문은 건드리지 않으며 채팅은 계속된다.
 
+맥락 크기 (V0.30.0): 앱처럼 최근 대화를 넉넉히(약 12만 자) 넣고, 넘칠 때만 오래된 부분을 요약한다.
+
 토큰 절약 (V0.19.0)
 - 최근 원문 창의 시작 위치를 meta.context_from 에 기억해 두고, 창이 예산을 넘을 때만 앞으로 옮긴다.
   매 질문마다 프롬프트 앞부분이 그대로 같아져서 CLI(Claude·Codex)의 프롬프트 캐시가 맞는다
@@ -21,13 +23,12 @@ import time
 from council_core import SUMMARY_TIMEOUT_SECONDS, Cancelled, CliFailure, call_model
 from council_store import ConversationStore, now, speaker
 
-RECENT_BUDGET_CHARS = 24000      # 프롬프트에 넣을 최근 원문 최대치
-SAVER_BUDGET_CHARS = 10000       # 💰 절약 모드의 최근 원문 최대치
-COMPACT_BUDGET_CHARS = 6000      # 토론 결론 정리처럼 맥락이 조금만 필요한 호출
+RECENT_BUDGET_CHARS = 120000     # 프롬프트에 넣을 최근 원문 최대치 (V0.30.0: GPT·Claude 앱처럼 대화를 넉넉히 — 예전 24000)
+COMPACT_BUDGET_CHARS = 12000     # 토론 결론 정리처럼 맥락이 조금만 필요한 호출
 STICKY_REFILL = 0.6              # 창을 옮길 때 채우는 비율 (남는 40% 만큼은 다음 질문들에서 앞부분이 고정됨)
-SUMMARY_TRIGGER_CHARS = 30000    # 요약 안 된 원문이 이보다 길면 요약 갱신
-KEEP_RECENT_CHARS = 12000        # 요약 시 원문으로 남길 최근 분량
-SUMMARY_MAX_CHARS = 6000         # 요약문 목표 최대 길이
+SUMMARY_TRIGGER_CHARS = 150000   # 요약 안 된 원문이 이보다 길면 요약 갱신 (앱의 자동 요약처럼 맥락이 거의 찼을 때만)
+KEEP_RECENT_CHARS = 80000        # 요약 시 원문으로 남길 최근 분량
+SUMMARY_MAX_CHARS = 10000        # 요약문 목표 최대 길이
 SUMMARY_INPUT_MAX_CHARS = 60000  # 한 번 요약에 넣을 원문 최대치 (넘으면 여러 번 나눠 요약)
 
 PROMPT_LABELS = {"user": "사용자", "GPT": "GPT", "Claude": "Claude", "Council": "Council 최종 결론"}
@@ -108,6 +109,9 @@ def build_context(store: ConversationStore, conversation_id: str, budget: int = 
     items = mark_skipped(store.load_messages(conversation_id))
     start = min(int(meta.get("summarized_through") or 0), len(items))
     prev = min(max(int(meta.get("context_from") or 0), start), len(items))
+    if sticky and prev > start and unsummarized_chars(items, start) <= budget:
+        prev = start  # 요약 뒤: 요약과 창 사이에 빠지는 메시지가 없게 창을 요약 끝으로 당김 (한 번만 캐시가 바뀜)
+        store.update_meta(conversation_id, context_from=prev)
     if sticky and unsummarized_chars(items, prev) <= budget:
         blocks, first = [b for b in (message_block(i) for i in items[prev:]) if b], prev
     elif sticky:

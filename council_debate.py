@@ -138,7 +138,7 @@ Below are round-1 answers that 모델 A and 모델 B wrote independently.
 Task: compare them and decide whether they substantially agree.
 - Minor differences in wording, detail or order are NOT disagreements. A disagreement is a different recommendation,
   a contradictory fact, or a different judgment that would change what the user does.
-{saver_rule}{work_rule}
+{work_rule}
 Output:
 1. A ```json block: {{"status": "agreed" | "disputed", "disputes": [{{"topic": "...", "A": "...", "B": "..."}}]}}
    ("disputes" empty when agreed; at most 5, most important first.)
@@ -192,7 +192,6 @@ Disputed points:
 {b2}
 """
 
-ANALYZE_FINAL_ALWAYS = 'Then ALWAYS write the final conclusion card (token saver mode: there will be no further rounds; put disputes in "decisions" or mark them 미결).'
 ANALYZE_FINAL_IF_AGREED = 'ONLY if status is "agreed", then write the final conclusion card. If "disputed", stop after the first JSON block.'
 
 
@@ -215,10 +214,10 @@ afterwards ("work": false).
 """
 
 
-def analyze_prompt(rng, *, context, question, attachments, gpt1, claude1, saver, work=False) -> tuple[str, dict[str, str]]:
+def analyze_prompt(rng, *, context, question, attachments, gpt1, claude1, work=False) -> tuple[str, dict[str, str]]:
     a1, b1, mapping = _blind(rng, gpt1, claude1)
     prompt = ANALYZE_PROMPT.format(
-        saver_rule="", work_rule=WORK_RULE if work else "", final_rule=ANALYZE_FINAL_ALWAYS if saver else ANALYZE_FINAL_IF_AGREED,
+        work_rule=WORK_RULE if work else "", final_rule=ANALYZE_FINAL_IF_AGREED,
         context=context, question=question, attachments=attachments, a1=a1, b1=b1)
     return prompt, mapping
 

@@ -2,7 +2,7 @@
 
 **🇰🇷 한국어** · [🇺🇸 English](#english)
 
-> **현재 버전: V0.29.8** (2026-11-27) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
+> **현재 버전: V0.30.0** (2026-11-27) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
 
 하나의 채팅 화면에서 질문마다 **GPT / Claude / 토론(Discussion)** 을 골라 답을 받는 로컬 멀티모델 채팅 앱입니다.
 각 PC에서 **구독 계정으로 로그인한 Codex CLI(GPT)와 Claude Code CLI(Claude)** 를 사용하며, API 키는 쓰지 않습니다.
@@ -11,11 +11,11 @@
 
 | 버전 | 날짜 | 주요 변경 |
 |---|---|---|
+| [V0.30.0](CHANGELOG.md#v0300-2026-12-08) | 12-08 | 🧠 **모델 기본 동작 그대로** — 💰 절약 없앰, 앱처럼 긴 맥락, 이미지 비율·모델 선택은 환경설정·대화로 |
 | [V0.29.8](CHANGELOG.md#v0298-2026-12-07) | 12-07 | ⚙ **기본 기능을 환경설정으로** — 이미지·웹 검색·MCP 기본 켬 (GPT·Claude 앱처럼) |
 | [V0.29.7](CHANGELOG.md#v0297-2026-12-07) | 12-07 | 📁 **작업 폴더를 대화마다 따로** — 새 대화는 비어 있고, 최근 폴더 자동 완성 |
 | [V0.29.6](CHANGELOG.md#v0296-2026-12-07) | 12-07 | 💬 **여러 대화 동시 진행** — 한 대화가 작업 중이어도 다른 대화에서 보내기, 목록에 진행 중 표시 |
 | [V0.29.5](CHANGELOG.md#v0295-2026-12-07) | 12-07 | 🐛 토론의 작성(초안 → 검토) 흐름에서도 GPT 생성 이미지 표시 |
-| [V0.29.4](CHANGELOG.md#v0294-2026-12-04) | 12-04 | 🎨 **토론 모드에서도 GPT 생성 이미지 바로 표시** — 결론 카드에도 이미지, 로컬 이미지 경로는 미리보기 링크 |
 
 이전 버전은 [CHANGELOG.md](CHANGELOG.md)에서 볼 수 있습니다.
 
@@ -203,8 +203,7 @@ GitHub의 최신 버전을 받는 방법은 두 가지입니다. 대화 기록�
 ### 🎨 대화 중 이미지 (대화 모드)
 예전 🎨 이미지 모드는 V0.26.0 에서 대화 모드로 합쳐졌습니다 (모드 버튼은 💬 대화 · 🛠 작업 두 개).
 - 기본으로 켜져 있습니다 (⚙ 환경설정 → 기본 기능에서 끄기). GPT 나 토론에게 대화하다가 "○○ 그려줘"라고 하면 GPT 가 바로 만들어 **이 대화에 보여 줍니다**.
-- 켜면 옆에 **비율**(**16:9** 기본 · 1:1 · 9:16 · 4:3 · 3:4 · **묻기**)과 **장수**(1~4장)가 나타납니다.
-  **묻기**를 고르면 비율을 말하지 않은 새 이미지는 GPT 가 만들기 전에 어떤 비율로 할지 먼저 물어봅니다.
+- 기본은 **16:9 · 1장**입니다. 다르게 원하면 대화에서 "정사각형으로", "세로 9:16", "3장"처럼 말하면 됩니다 (최대 4장).
   실제 크기는 이미지 모델이 지원하는 크기 중 가장 가까운 것으로 만들어지며, 이미지 아래에 픽셀 크기(예: `1536×1024`)가 표시됩니다.
 - 이어서 "하늘을 더 어둡게"처럼 말하면 **방금 만든 이미지를 보고 고칩니다**. Claude 로 바꿔 "방금 만든 이미지 어때?"라고 물으면 Claude 가 이미지를 보고 답합니다.
 - **⬇ 다운로드**: 이미지마다 아래에 다운로드 버튼. **📁 폴더 열기**로 저장 폴더를 엽니다. 📎로 이미지를 첨부하면 참고 이미지로 씁니다.
@@ -225,11 +224,10 @@ GitHub의 최신 버전을 받는 방법은 두 가지입니다. 대화 기록�
 **⚖️ 판단·의사결정 질문** (그 밖의 질문, 작업 모드의 토론)
 1. **1라운드 독립 의견** — GPT·Claude가 서로의 답을 보지 않고 답하고, 끝에 **핵심 주장**(확신도 포함)을 정리합니다.
 2. **쟁점 정리** — 사회자가 두 답을 비교합니다. 표현 차이는 쟁점이 아닙니다.
-   - **합의** → 이 단계에서 바로 최종 결론 → **3번 호출로 끝** (💰 절약 모드와 관계없이).
+   - **합의** → 이 단계에서 바로 최종 결론 → **3번 호출로 끝**.
 3. **2라운드 쟁점 반박** — 갈린 점만 서로 반박하고, 쟁점마다 입장(유지 / 부분 동의 / 양보)을 표시합니다 (총 6번).
 4. **3라운드 마지막 반박** — 둘 다 입장을 유지한 쟁점만 한 번 더. 새 근거가 없으면 무엇을 확인하면 결론이 나는지 씁니다 (총 8번, 최대).
 5. **최종 결론** — 그래도 미결이면 "⚖️ 정해 주셔야 할 것"으로 넘깁니다 (추천 포함).
-- 💰 절약 모드: 쟁점이 있어도 반박 라운드 없이 바로 결론 (항상 3번), 갈린 점은 "정해 주셔야 할 것"으로.
 
 **🏁 결론 카드** — 할 일이 맨 위, 근거는 접어 둡니다.
 - **✅ 결론** (3문장 이내) + **신뢰도 배지**(높음·보통·낮음)
@@ -245,23 +243,23 @@ GitHub의 최신 버전을 받는 방법은 두 가지입니다. 대화 기록�
 - 화면에는 결론이 먼저, **토론 과정 보기**(✍️ 작성 과정 보기)를 펼치면 단계별 답변이 보입니다. **📁 토론 기록 폴더** 로 PC에 저장된 기록(`결론.md` 등)을 엽니다.
 - 다음 질문의 맥락에는 결론만 들어갑니다 (쟁점 정리·반박은 제외, 1라운드는 가장 최근 토론만).
 
-### 💰 토큰(사용량) 절약
+### 💰 토큰(사용량)과 모델 기본 동작
 구독 한도는 결국 **토큰**으로 줄어듭니다. 질문 하나마다 Council 이 보내는 것 = 대화 맥락 + 첨부 + 지시문이고, CLI 는 여기에 자기 시스템 프롬프트·도구 설명(MCP 를 켜면 그 도구 설명까지)을 붙입니다.
 출력(답변·생각) 토큰이 입력보다 몇 배 비싸고, **앞부분이 직전 호출과 같은 입력은 캐시에서 읽어 훨씬 싸게** 계산됩니다.
 
 자동으로 하는 것 (항상)
 - **맥락 앞부분 고정**: 최근 대화 창의 시작을 고정해 두고 넘칠 때만 옮깁니다 → 매 질문마다 프롬프트 앞부분이 같아 캐시가 맞습니다.
 - **지난 토론은 결론만**: 두 모델의 1라운드 답변은 가장 최근 토론에서만 맥락에 넣습니다 (쟁점 정리·반박은 원래 제외).
-- **사회자는 짧은 맥락**: 쟁점 정리·결론 단계는 최근 대화 약 6천 자만 봅니다 (두 모델 답이 이미 맥락을 반영).
+- **사회자는 짧은 맥락**: 쟁점 정리·결론 단계는 최근 대화 약 1만 2천 자만 봅니다 (두 모델 답이 이미 맥락을 반영).
 - **합의하면 일찍 끝**: 1라운드에서 합의하면 3번, 작성 요청은 2번으로 끝납니다.
 - **이미지 재전송 줄이기**: 이미지·영상(프레임 12장)은 바로 다음 질문이거나 질문에 "이미지·영상·화면·프레임…"이 있을 때만 다시 보냅니다.
 - **🪙 토큰 표시**: 답변마다 이번 호출 토큰(마우스를 올리면 새 입력 / 캐시 읽기 / 출력), 왼쪽 아래에 오늘 GPT·Claude 토큰 합계.
 
-**💰 절약 켬** (입력창 위, 필요할 때만)
-- 토론: 의견이 갈려도 반박 라운드 없이 바로 결론 → **항상 3번 호출** (갈린 점은 "정해 주셔야 할 것"으로)
-- 최근 대화 맥락 약 1만 자, 첨부 원문 3만 자까지
-- 답변을 간결하게 요청 (출력 토큰 절약)
-- GPT 대화: 생각(추론) 강도 `low` — 작업 모드는 그대로
+**모델은 각 CLI 기본 동작 그대로** (V0.30.0 — 💰 절약 모드 없앰)
+- 모델: 계정 기본값(최신 모델). 특정 버전은 **⚙ 환경설정 → 고급 — 모델 고정**에서만.
+- 생각(추론)·노력 수준: Council 이 아무 값도 넘기지 않아 Claude Code·Codex 의 기본값 그대로 (예: Claude Code 의 Opus 5.5 = medium).
+- 대화 맥락: GPT·Claude 앱처럼 넉넉히 — 최근 대화 원문 약 **12만 자**, 넘칠 때(약 15만 자)만 오래된 부분을 장기 요약 (최근 8만 자는 원문 유지).
+- 토론: 합의하면 3번, 쟁점이 있으면 쟁점만 2·3라운드 (자동).
 
 더 아끼는 습관: 사실 확인·간단한 질문은 단독 (토론은 합의하면 3번, 작성 요청은 2번으로 끝남) · MCP 는 쓸 때만 켜기(켜 두면 매번 도구 설명이 붙음) · 주제가 바뀌면 **↪ 새 대화로 이어가기**.
 
@@ -382,7 +380,7 @@ ZIP 안의 `__MACOSX`·`.git`·`node_modules`, 폴더 밖을 가리키는 경로
 
 # 🇺🇸 AI Council (English)
 
-> **Current version: V0.29.8** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
+> **Current version: V0.30.0** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
 
 **Ask GPT, Claude, or both at once — from one local chat window, using the subscriptions you already pay for.**
 
@@ -406,11 +404,11 @@ It drives the official **Codex CLI (GPT)** and **Claude Code CLI (Claude)** sign
 - **Command allowlist + approval** — allowlisted commands (`mkdir`, `ls`, `git status` …) run right away; any other command is blocked and shown below the answer with **Allow once / Always allow / Don't allow**. Codex runs in its `workspace-write` sandbox (writes inside the folder only; internet allowed for installs).
 - **Optional Git checkpoint** — if the folder is a Git repository, review the changed files and diff afterwards, then **commit** or **revert** with one click.
 - **🌐 Web search** toggle — both models search the web and cite sources
-- **🎨 Images in chat** — in Chat mode turn on **🎨 Images**: ask GPT for an image mid-conversation and it appears right in the chat; follow-ups like "make the sky darker" edit the image it just made, and Claude can look at it and comment. Pick the ratio (**16:9** by default, 1:1, 9:16, 4:3, 3:4, or **Ask** = GPT asks the ratio first) and count (1–4); each image has **⬇ Download** and its pixel size. Saved to the `image` folder inside the Council folder by default — change it in **⚙ Settings** (top left). The old 🎨 Image mode was merged into this in V0.26.0. In **Discussion** (GPT+Claude), images GPT makes also show under its answer and on the conclusion card (and are saved the same way); local image paths in answers show as 🖼 preview links.
+- **🎨 Images in chat** — on by default (⚙ Settings): ask GPT for an image mid-conversation and it appears right in the chat; follow-ups like "make the sky darker" edit the image it just made, and Claude can look at it and comment. Default **16:9, 1 image** — say "square", "9:16" or "3 images" in the chat to change it (up to 4); each image has **⬇ Download** and its pixel size. Saved to the `image` folder inside the Council folder by default — change it in **⚙ Settings** (top left). The old 🎨 Image mode was merged into this in V0.26.0. In **Discussion** (GPT+Claude), images GPT makes also show under its answer and on the conclusion card (and are saved the same way); local image paths in answers show as 🖼 preview links.
 - **🔌 Claude MCP / GPT MCP** — use connected tools such as Blender with either model. Claude: only tools you allow run automatically, others ask first. GPT: all tools registered in Codex are enabled when on.
 - **Collaboration** — Discussion + Work (V0.29.0): agree before changing anything, then run once. Both models first analyze the real files **read-only** (what to change, what not to touch, edge cases, how to verify) → the moderator compares them and only the disputed points are debated → the conclusion is a full **implementation spec** with both models' points → the model you pick (**Run: Claude / Run: GPT**) carries it out **once** and verifies it itself. No post-run review/fix pass (no double work). The steps are collapsed above, and the **🏁 Final result** comes last.
 - **Attachments** — text/JSON, images, video (12 frames via ffmpeg), ZIP (safely extracted: file list, text/code contents, up to 8 images; in work mode the extracted folder can be opened); drag & drop or Ctrl+V. ComfyUI workflow JSON is pre-summarized (nodes, models, color-coded required inputs)
-- **💰 Token saving** — always on: the start of the recent-context window stays fixed so each prompt begins like the previous one and hits the CLIs' prompt cache (cached input counts much cheaper); older discussions keep only the conclusion; the final summary uses a short context; images are re-sent only when the question is about them. Every answer shows 🪙 tokens (new input / cached input / output), with daily totals at the bottom left. Optional **💰 Saver** toggle: skips the discussion cross review (5 → 3 calls), shorter context and attachment excerpts, concise answers, low reasoning effort for GPT in chat.
+- **💰 Token saving** — always on: the start of the recent-context window stays fixed so each prompt begins like the previous one and hits the CLIs' prompt cache (cached input counts much cheaper); older discussions keep only the conclusion; the final summary uses a short context; images are re-sent only when the question is about them. Every answer shows 🪙 tokens (new input / cached input / output), with daily totals at the bottom left. **Models run with their CLI defaults** (V0.30.0, Saver removed): account-default model, no effort/reasoning override, and app-like context (about 120k characters of recent messages; older parts are summarized only when it overflows). Pin a model in ⚙ Settings → Advanced.
 - **🔁 Switching with the Claude desktop app** — 📄 prepares `CLAUDE.md` (template, or just appends the handoff rule); 📝 Handoff (on by default) appends request / status / changed files / session ID / result summary to `HANDOFF.md` in the working folder after each Work task (read-only questions are skipped; turn it off for folders a web server publishes); **🖥 Continue in Claude app** opens the session in the desktop app via `claude://resume?session=…` (undocumented link; fallback: `/resume` in the app or the copied `claude --resume <ID>`). Chat-mode answers and discussion conclusions get **🖥 Take to Claude app**: the question, conclusion (plus round-1 excerpts) and earlier context are copied as one document (also saved under `exports/handoff/`) to paste into a new chat in the desktop app. Back in Council, say "read the last entry of HANDOFF.md and continue".
 - **Conversation management** — auto titles, archive/trash, full-text search, long-conversation summaries, Markdown export per answer or per chat
 - **English / 한국어** — switch with the `EN` / `한국어` button; installer and update windows follow your OS language
@@ -452,7 +450,7 @@ Clone with `git` (not ZIP) so the built-in updater works.
 - **📁＋ Additional folders** (Work mode): click 📁＋ next to the working folder to add more folders to read and edit (separate with `;`, up to 10; `--add-dir` for Claude and Codex). Commands, `HANDOFF.md` and the Git checkpoint still use the main working folder.
 - **Target**: GPT · Claude · Discussion (both debate → neutral conclusion; *Show debate rounds* expands each round)
 - **Work mode**: if a command is blocked even though it is allowed (Claude Code's own safety checks: paths outside the working folder, a whole drive as the working folder, protected folders), Council shows the reason instead of repeating the same approval card; use a project folder (e.g. `D:\VQC`) rather than a whole drive. The approval card offers **🧰 Allow all dev commands / file copy/move and run again** when the blocked command belongs to one of those groups, so you get asked less next time. When a command or MCP tool is blocked, Claude **pauses right there** (⏸, nothing after it runs) and a 🛡 card appears — **Allow once and run again** / **Always allow and run again** resumes the same Claude session from that step (also for the executor step in Discussion + Work, without rerunning the discussion). Approve soon: within about an hour the earlier history is read from cache. Time limit: Claude keeps going while it reports progress; it stops after 15 minutes with no progress or 60 minutes in total, and **↪ Continue** resumes the same session (work is not thrown away). Manage the allowlist with **🛡** next to the folder. In a Git repository you can review changes and **✅ Commit** or **↩ Revert**; with uncommitted changes you choose **Create checkpoint and start** or **Continue without**.
-- **💰 Saver on/off** (fewer tokens: see Features), **⚙ Settings → Default features** turns Images, Web search, Claude MCP and GPT MCP on/off (all on by default, like the GPT/Claude apps; 🔌 Manage MCP tools is there too), **Run: Claude / Run: GPT** in Discussion + Work, **Models ▾** to pin model versions
+- **⚙ Settings → Default features** turns Images, Web search, Claude MCP and GPT MCP on/off (all on by default, like the GPT/Claude apps; 🔌 Manage MCP tools is there too), **Run: Claude / Run: GPT** in Discussion + Work; pin model versions in ⚙ Settings → Advanced
 - **⤓ MD** downloads one answer; **Chat_md** downloads the whole chat; **■ Stop** (or Esc) stops generating
 - **📁 Per-chat working folder**: the working folder and additional folders are remembered per chat. New chats start empty; the working-folder box suggests recently used folders.
 - **💬 Parallel chats**: while one chat is answering or working you can send in another chat right away. Running chats get a spinner in the list, and their live progress is still there when you come back. ■ Stop only stops the chat you are viewing.

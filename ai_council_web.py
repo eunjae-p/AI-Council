@@ -18,7 +18,7 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from council_context import COMPACT_BUDGET_CHARS, RECENT_BUDGET_CHARS, SAVER_BUDGET_CHARS, build_context, maybe_summarize
+from council_context import COMPACT_BUDGET_CHARS, RECENT_BUDGET_CHARS, build_context, maybe_summarize
 from council_core import (
     is_auth_error,
     TIMEOUT_SECONDS,
@@ -58,7 +58,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.29.8"
+VERSION = "0.30.0"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -180,12 +180,6 @@ The user also gave you these folders for this task:
 {access}
 The working folder above stays the main folder: shell commands start there, and use full paths for files in the
 additional folders.
-"""
-
-SAVER_NOTE = """
-## Token saver mode
-The user turned on token saver mode. Answer concisely: lead with the answer, skip preambles and restating the
-question, avoid repeating earlier messages, and keep it short unless the task truly needs detail.
 """
 
 RESUME_REVIEW_NOTE = """You are continuing the same task in the same session: your implementation is above, and the other model has
@@ -790,7 +784,7 @@ class Handler(BaseHTTPRequestHandler):
                                "count": max(1, min(council_image.MAX_COUNT, int(body.get("image_count") or 1)))}
             files = council_attach.validate(body.get("attachments"), store.data_dir, conversation_id)
             web = bool(body.get("web"))
-            self.saver = bool(body.get("saver"))  # 💰 절약 모드
+            # 💰 절약 모드는 V0.30.0 에서 없앰 (모델은 각 CLI 기본 동작 그대로, 예전 요청의 "saver" 값은 무시)
             # 🎨 대화 중 이미지 생성 (대화 모드 + GPT 대상일 때만)
             # 저장 폴더는 ⚙ 환경설정 (기본 = Council 폴더의 image)
             self.chat_image = (bool(body.get("chat_image")) or legacy_image) and mode == "chat" and target == "gpt"
@@ -868,11 +862,10 @@ class Handler(BaseHTTPRequestHandler):
             self.emit("warning", text="장기 요약 갱신에 실패했습니다. 원문은 그대로이며 최근 대화만으로 답변합니다.\n" + result["error"][:800])
 
         # 2) 컨텍스트는 질문 저장 전에 만든다 (질문은 별도 섹션으로 전달)
-        saver = getattr(self, "saver", False)
         # 전체 권한 모드: 이 대화에 켜져 있고 작업 모드일 때만 (요청 값이 아니라 저장된 대화 설정을 따른다)
         full_access = mode == "work" and bool(store.get_meta(conversation_id).get("full_access"))
         mcp_ask: list[str] = []
-        context, info = build_context(store, conversation_id, SAVER_BUDGET_CHARS if saver else RECENT_BUDGET_CHARS)
+        context, info = build_context(store, conversation_id, RECENT_BUDGET_CHARS)
         attached = []
         previous = store.load_messages(conversation_id)
         if files:
@@ -881,7 +874,7 @@ class Handler(BaseHTTPRequestHandler):
             self.emit("stage", step=0, text="영상에서 프레임을 뽑는 중" if has_video else
                       "ZIP 파일을 푸는 중" if has_zip else "첨부 파일을 분석하는 중")
             attached = council_attach.process(files, store.data_dir, conversation_id)
-        attach_block = council_attach.prompt_block(attached, budget=council_attach.SAVER_PROMPT_BUDGET if saver else None)
+        attach_block = council_attach.prompt_block(attached)
         images = council_attach.images_for(attached)
         if not images and not resuming:  # 새 이미지가 없으면 최근에 첨부한 이미지·영상 프레임을 다시 보여준다
             resent = council_attach.recent_media(previous, question)
@@ -974,8 +967,6 @@ class Handler(BaseHTTPRequestHandler):
                 prompt += debate.WEB_ON_NOTE
             elif discussion:
                 prompt += debate.WEB_OFF_NOTE
-            if saver and mode != "work":
-                prompt += SAVER_NOTE
             return prompt
 
         def ask(which: str, prompt: str, round_no: int | None = None, call_mode: str | None = None,
@@ -997,8 +988,6 @@ class Handler(BaseHTTPRequestHandler):
             fa = full_access and which == "claude" and (call_mode or mode) == "work"
             if (call_mode or mode) in ("work", "edit"):
                 run_info["hard_limit"] = WORK_HARD_LIMIT
-            if saver:
-                run_info["codex_effort"] = "low"  # 대화 모드에서만 적용 (council_core)
             call_mode = call_mode or mode
             # 🎨 토론 중 GPT 가 이미지 도구로 만든 이미지도 단독 대화처럼 화면 표시 + 저장 폴더로
             img_watch = discussion and which == "gpt" and call_mode not in ("work", "edit")  # 토론·작성(초안→검토) 모두
@@ -1182,8 +1171,6 @@ class Handler(BaseHTTPRequestHandler):
                 """사회자 호출. 이름을 가린(모델 A/B) 결과를 그대로 돌려준다 — 실제 이름으로는 호출한 쪽이 unblind. 실패하면 CliFailure."""
                 self.emit("stage", step=step_no, text=stage)
                 info: dict = {}
-                if saver and moderator == "gpt":
-                    info["codex_effort"] = "low"
                 label, name, model = models[moderator]
                 text = call_model(moderator, model, prompt, "chat", timeout=timeout, cancel=token, info=info)
                 tk = token_usage(moderator, info)
@@ -1270,13 +1257,13 @@ class Handler(BaseHTTPRequestHandler):
                         # 쟁점 정리: 합의면 이 호출이 바로 결론 (절약 모드는 쟁점이 있어도 여기서 결론)
                         prompt, mapping = debate.analyze_prompt(random.SystemRandom(), context=mod_context(), question=question,
                                                                 attachments=attach_summary, gpt1=first["gpt"], claude1=first["claude"],
-                                                                saver=saver, work=mode == "work")
+                                                                work=mode == "work")
                         blind = moderate(prompt, "두 답변을 비교해 합의점과 쟁점을 정리하는 중", 2)
                         raw = debate.unblind(blind, mapping)
                         status, disputes_blind, _ = debate.parse_analysis(blind)
                         _, disputes, card = debate.parse_analysis(raw)
-                        if status != "disputed" or saver or not disputes:
-                            # 합의(또는 절약 모드) → 결론. 형식이 틀렸으면 받은 글을 그대로 결론으로
+                        if status != "disputed" or not disputes:
+                            # 합의 → 결론. 형식이 틀렸으면 받은 글을 그대로 결론으로
                             save_conclusion(card, raw, {"agreement": status or None})
                         else:
                             names = {"A": mapping["A"], "B": mapping["B"]}

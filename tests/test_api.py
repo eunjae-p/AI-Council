@@ -149,7 +149,7 @@ ok(post("/api/conversation/rename", {"id":"../x","title":"a"})[0]==400, "bad id 
 # ---- summarization ----
 c3 = post("/api/conversations")["id"]
 st = w.store
-big = "가" * 3000
+big = "가" * 13000
 for k in range(14): st.append_message(c3, "user" if k%2==0 else "assistant", f"메시지{k} "+big, "사용자" if k%2==0 else "GPT")
 before = pathlib.Path(st._paths(c3)[0]).read_bytes()
 os.environ["FAIL_SUMMARY"]="1"
@@ -172,8 +172,8 @@ ok(rec.split("\n\n") == [cc.message_block(i) for i in items[info["recent_from"]:
 # below threshold -> skipped
 ok(cc.maybe_summarize(st, c3)["status"]=="skipped", "no resummarize below threshold")
 # huge single message truncated with marker
-c4 = post("/api/conversations")["id"]; st.append_message(c4,"user","나"*50000,"사용자")
-ctx,info = cc.build_context(st,c4); ok("앞부분" in ctx and len(ctx) < 26000, "single huge message trimmed with marker")
+c4 = post("/api/conversations")["id"]; st.append_message(c4,"user","나"*200000,"사용자")
+ctx,info = cc.build_context(st,c4); ok("앞부분" in ctx and len(ctx) < cc.RECENT_BUDGET_CHARS + 2000, "single huge message trimmed with marker")
 # clear -> backup
 r = post("/api/history/clear", {"id":c3}); ok(pathlib.Path(r["backup"]).exists() and get("/api/conversation?id="+c3)["items"]==[], "clear with backup")
 # legacy jsonl without meta
@@ -962,20 +962,12 @@ cn = next(i for i in its if i["model"]=="Council")
 ok(g.get("tokens")=={"total":12345} and c["tokens"]["total"]==7142 and c["tokens"]["cache_read"]==5000 and c["tokens"]["output"]==42, f"tokens recorded {g.get('tokens')} {c.get('tokens')}")
 ok(cn.get("tokens",{}).get("total")==7142, "conclusion tokens recorded")
 u = get("/api/status")["usage"]; ok(u["tokens_today"]["gpt"]>=12345*2 and u["tokens_today"]["claude"]>=7142*3, f"daily token totals {u['tokens_today']}")
-# 💰 절약 모드: 2라운드 생략, 간결 지시, Codex 추론 낮춤
+# 💰 절약 모드는 V0.30.0 에서 없앰: 예전 요청의 saver 값은 무시 — 모델은 각 CLI 기본 동작(노력 수준을 넘기지 않음), 토론은 쟁점이면 2라운드
 open(os.environ["FAKE_LOG"],"w").close()
-ev = post("/api/chat", {"question":"DISPUTE 절약 토론","conversation_id":ct,"target":"both","saver":True}, raw=True)
-types=[e["type"] for e in ev]; log = open(os.environ["FAKE_LOG"]).read()
-ok(types.count("answer")==3 and "round 2 (disputed" not in log, f"saver: disputes still 3 calls {types.count('answer')}")
-ok("Token saver mode" in log and "model_reasoning_effort=low" in log, "saver: concise note + codex low effort")
-cn = get("/api/conversation?id="+ct)["items"][-1]; ok(cn["model"]=="Council" and cn.get("card"), "saver: analysis call writes the conclusion card")
-open(os.environ["FAKE_LOG"],"w").close()
-wds = pathlib.Path(tempfile.mkdtemp(dir=str(tmp)))
-post("/api/chat", {"question":"절약 작업","conversation_id":ct,"target":"gpt","mode":"work","workdir":str(wds),"saver":True}, raw=True)
-log = open(os.environ["FAKE_LOG"]).read(); ok("model_reasoning_effort" not in log and "Token saver mode" not in log, "saver: work mode keeps full effort")
-open(os.environ["FAKE_LOG"],"w").close()
-post("/api/chat", {"question":"보통 질문","conversation_id":ct,"target":"gpt"}, raw=True)
-ok("model_reasoning_effort" not in open(os.environ["FAKE_LOG"]).read(), "saver off: no effort override")
+ev = post("/api/chat", {"question":"DISPUTE 예전 절약 요청","conversation_id":ct,"target":"both","saver":True}, raw=True)
+log = open(os.environ["FAKE_LOG"]).read()
+ok("round 2 (disputed" in log and "Token saver mode" not in log and "model_reasoning_effort" not in log and "--effort" not in log,
+   "saver removed: old saver flag ignored, CLI defaults, disputes get round 2")
 # 지난 토론은 결론만, 가장 최근 토론은 1라운드도
 st = w.store
 cs = post("/api/conversations")["id"]
@@ -989,19 +981,19 @@ ctx, _ = cc.build_context(st, cs)
 ok("첫 토론 결론" in ctx and "첫 토론 GPT1라운드" not in ctx and "둘째 토론 GPT1라운드" in ctx and "검토" not in ctx, "older discussions keep only the conclusion")
 # 맥락 창 시작 고정 (프롬프트 캐시)
 ck = post("/api/conversations")["id"]
-for k in range(4): st.append_message(ck, "user" if k%2==0 else "assistant", f"고정{k} " + "다"*3000, "사용자" if k%2==0 else "GPT")
+for k in range(4): st.append_message(ck, "user" if k%2==0 else "assistant", f"고정{k} " + "다"*15000, "사용자" if k%2==0 else "GPT")
 ctx1, i1 = cc.build_context(st, ck)
-st.append_message(ck, "user", "고정4 " + "다"*3000, "사용자")
+st.append_message(ck, "user", "고정4 " + "다"*15000, "사용자")
 ctx2, i2 = cc.build_context(st, ck)
 ok(ctx2.startswith(ctx1) and i2["recent_from"]==i1["recent_from"], "context prefix stays identical while under budget (cache hits)")
-for k in range(5, 12): st.append_message(ck, "user" if k%2==0 else "assistant", f"고정{k} " + "다"*3000, "사용자" if k%2==0 else "GPT")
+for k in range(5, 12): st.append_message(ck, "user" if k%2==0 else "assistant", f"고정{k} " + "다"*15000, "사용자" if k%2==0 else "GPT")
 ctx3, i3 = cc.build_context(st, ck)
 ok(i3["recent_from"] > i1["recent_from"] and len(ctx3) <= cc.RECENT_BUDGET_CHARS * cc.STICKY_REFILL + 500
    and st.get_meta(ck)["context_from"] == i3["recent_from"], f"window jumps forward and refills to 60% ({len(ctx3)})")
 st.append_message(ck, "assistant", "고정12 짧음", "GPT")
 ctx4, i4 = cc.build_context(st, ck)
 ok(ctx4.startswith(ctx3) and i4["recent_from"]==i3["recent_from"], "after the jump the prefix is fixed again")
-ok(len(cc.build_context(st, ck, cc.SAVER_BUDGET_CHARS)[0]) <= cc.SAVER_BUDGET_CHARS + 500, "saver budget smaller context")
+ok(cc.RECENT_BUDGET_CHARS >= 100000 and cc.SUMMARY_TRIGGER_CHARS > cc.RECENT_BUDGET_CHARS, "context sized like the GPT/Claude apps (summary only when nearly full)")
 import council_core as _cc2
 ok(_cc2.token_usage("gpt", {"stderr":"model: x\ntokens used: 1,234\n"})=={"total":1234} and _cc2.token_usage("gpt", {"stderr":""})=={}, "codex token line parsed")
 srv.shutdown(); shutil.rmtree(tmp)

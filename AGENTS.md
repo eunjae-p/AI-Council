@@ -6,6 +6,7 @@
 ## 프로젝트 개요
 - Codex CLI(GPT)와 Claude Code CLI(Claude)를 구독 계정으로 호출하는 **로컬 멀티모델 채팅 앱**입니다.
 - OpenAI/Anthropic **API 키를 쓰지 않습니다.** CLI가 실패해도 API로 우회하지 않습니다.
+- 목표는 GPT·Claude 의 장점을 합치는 것: **모델은 각 CLI 기본 동작 그대로** 씁니다 (계정 기본 모델, 노력 수준·추론 강도 값을 넘기지 않음, 앱처럼 넉넉한 대화 맥락). 사용자가 고르는 것은 대상·대화/작업·작업 폴더·첨부뿐이고, 기본 기능 켬/끔·모델 고정은 ⚙ 환경설정에 둡니다 (V0.30.0).
 - Python **표준 라이브러리만** 사용합니다. 프런트엔드는 `web/index.html` 한 파일(HTML/CSS/JS), npm·프레임워크 추가 금지.
 - 화면은 **한국어 / English** 두 언어를 지원합니다. 문구를 추가·수정할 때 반드시 둘 다 씁니다.
   - `web/index.html`: JS 는 `T('한국어', 'English')`, 정적 HTML 은 `data-en` / `data-en-title` / `data-en-placeholder` / `data-en-tip` 속성.

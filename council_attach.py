@@ -20,7 +20,6 @@ from council_workflow import summarize_text
 MAX_FILES = 5
 MAX_FILE_CHARS = 2_000_000
 RAW_PROMPT_BUDGET = 90_000      # 한 번의 프롬프트에 넣을 원본 최대 글자 수 (전체 첨부 합계)
-SAVER_PROMPT_BUDGET = 30_000    # 💰 절약 모드
 HISTORY_SUMMARY_CHARS = 4_000   # 대화 기록에 남길 요약 길이
 TEXT_EXT = {
     ".json", ".txt", ".md", ".py", ".yaml", ".yml", ".csv", ".tsv", ".toml", ".ini", ".cfg",
