@@ -865,6 +865,11 @@ last = get("/api/conversation?id="+cp_)["items"][-1]
 ok(last["content"] and last.get("activity") and last["activity"][-1]["kind"]=="tool", "answer parsed from stream + activity saved")
 ev = post("/api/chat", {"question":"그냥 대화","conversation_id":cp_,"target":"claude"}, raw=True)
 ok(not [e for e in ev if e["type"]=="progress"] and get("/api/conversation?id="+cp_)["items"][-1]["content"], "plain chat stays non-streaming")
+# 💾 대화 기록 경로: 화면 맨 아래 표시·복사, 탐색기에서 보기
+_d = get("/api/conversation?id="+ct2)
+ok(pathlib.Path(_d["log_path"]).is_file() and _d["log_path"].endswith(ct2+".jsonl") and pathlib.Path(_d["log_path"]).is_absolute(), f"conversation detail has absolute log path {_d['log_path']}")
+_r = post("/api/conversation/reveal", {"conversation_id":ct2})
+ok(_r["path"]==_d["log_path"] and _r["opened"] in (True, False), "reveal returns the log path")
 # 🎨 토론 중 GPT 가 이미지 도구를 쓰면: 단독 대화처럼 이미지 표시·저장, 답변 속 로컬 경로 링크는 이름만 (결론 카드에도 이미지)
 os.environ["CODEX_HOME"] = str(tmp/"dbgcodex")
 cdi = post("/api/conversations")["id"]

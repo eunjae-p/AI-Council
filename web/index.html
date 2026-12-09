@@ -156,6 +156,10 @@ a.imglink .inlimg{display:block;max-width:min(520px,100%);max-height:340px;margi
 .settings label.feat{display:flex;gap:10px;align-items:flex-start;font-weight:400;cursor:pointer}
 .settings label.feat input{margin-top:3px}
 .settings label.feat small{display:block;color:var(--muted);font-size:12px;line-height:1.45;margin-top:2px}
+.logpath{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:14px 2px 4px;font-size:11px;color:var(--muted);opacity:.75}
+.logpath .lp{font-family:ui-monospace,Consolas,monospace;word-break:break-all;user-select:all}
+.logpath .lpbtn{font-size:11px;padding:1px 7px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.logpath .lpbtn:hover{color:inherit}
 .pendwrap .preport{margin:8px 2px 0;padding:8px 10px;border-left:3px solid var(--accent,#d9a400);background:rgba(217,164,0,.08);border-radius:6px;font-size:13px;line-height:1.55;white-space:pre-wrap}
 .pendwrap .preport b{font-size:12px;color:var(--muted);font-weight:600;margin-right:6px}
 .act.report .ax{color:var(--text,inherit);font-weight:600}
@@ -352,7 +356,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.30.1'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.30.2'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -936,6 +940,16 @@ function renderThread() {
     } else answersOnly.forEach(([x, idx]) => box.append(msgEl(x, idx)));
     edits.forEach(([x]) => box.append(editCard(x)));
   }
+  if (S.logPath) box.append(logPathEl());
+}
+// 💾 맨 아래 작은 줄: 이 대화가 저장된 파일 경로 (복사 · 탐색기에서 보기)
+function logPathEl() {
+  const row = el('div', 'logpath'), p = S.logPath;
+  const t = el('span', 'lp', '💾 ' + T('대화 기록: ', 'Chat log: ') + p); t.title = T('이 대화의 원문 기록 파일 (한 줄 = 메시지 하나, JSON). ↓ MD 로 읽기 쉬운 문서로도 내보낼 수 있습니다.', 'Raw log of this chat (one JSON line per message). Use ↓ MD for a readable document.');
+  const cp = el('button', 'lpbtn', T('복사', 'Copy')); cp.onclick = async () => { if (await copyText(p, true)) toast(T('기록 경로를 복사했습니다', 'Log path copied')); };
+  const op = el('button', 'lpbtn', T('📁 위치 열기', '📁 Show in folder'));
+  op.onclick = async () => { try { const r = await api('/api/conversation/reveal', { conversation_id: S.current }); if (!r.opened) { await copyText(r.path, true); toast(T('이 PC 에서는 폴더를 열 수 없어 경로를 복사했습니다', 'Cannot open folders here; path copied')); } } catch (e) { toast(e.message, true); } };
+  row.append(t, cp, op); return row;
 }
 // 토론·작업 과정 (접힘): 1차 의견 → 교차 검토 → 합의한 계획 → 구현 → 검토 순서
 const STEP_ORDER = x => x.model === 'Council' ? 25 : ({ 7:15, 6:22 }[x.round] || (x.round || 9) * 10) + (x.model === 'GPT' ? 0 : x.model === 'Claude' ? 1 : 2);
@@ -1156,7 +1170,7 @@ async function openConversation(id, focusIndex) {
     const data = await api('/api/conversation?id=' + encodeURIComponent(id));
     if (S.current !== id) S.renderTurns = RENDER_TURNS;  // 다른 대화를 열면 다시 최근 묶음만
     const switched = S.current !== id; if (switched) stashInput(S.current);  // 떠나는 대화의 입력은 그 대화에 남겨 둔다
-    S.current = id; S.meta = data.meta; S.items = data.items; updateFullAccessUI();
+    S.current = id; S.meta = data.meta; S.items = data.items; S.logPath = data.log_path || ''; updateFullAccessUI();
     if (switched) { restoreInput(id); restoreDirs(id, data.items); }
     if (focusIndex != null) {  // 검색으로 오래된 메시지로 이동할 때는 그 위치까지 그린다
       const need = S.items.slice(focusIndex).filter(x => x.role === 'user').length + 1;

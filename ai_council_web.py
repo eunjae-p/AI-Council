@@ -58,7 +58,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.30.1"
+VERSION = "0.30.2"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -75,6 +75,17 @@ cli_state = CliState(store.data_dir)
 mcp_store = McpStore(store.data_dir)
 cmd_store = council_commands.CommandStore(store.data_dir)
 settings = Settings(store.data_dir)  # ⚙ 환경설정 (이미지 저장 폴더 등)
+
+
+def reveal_file(path: Path) -> bool:
+    """탐색기·Finder 에서 파일이 있는 폴더를 열고 그 파일을 선택해 보여 준다. 그 밖의 OS 는 False."""
+    if os.name == "nt":
+        subprocess.Popen(["explorer", "/select,", str(path)])
+        return True
+    if sys.platform == "darwin":
+        subprocess.Popen(["open", "-R", str(path)])
+        return True
+    return False
 
 
 def open_folder(folder: Path) -> bool:
@@ -537,6 +548,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not folder or not folder.is_dir():
                     raise ValueError("저장 폴더를 찾을 수 없습니다.")
                 self.send_json({"opened": open_folder(folder), "path": str(folder)})
+            elif path == "/api/conversation/reveal":  # 💾 이 대화 기록 파일을 탐색기에서 보여 주기
+                log = Path(store.detail(cid())["log_path"])
+                self.send_json({"opened": reveal_file(log), "path": str(log)})
             elif path == "/api/settings/open":  # ⚙ 환경설정의 이미지 저장 폴더 열기
                 folder = settings.image_dir()
                 self.send_json({"opened": open_folder(folder), "path": str(folder)})

@@ -289,7 +289,8 @@ class ConversationStore:
         items = self.load_messages(conversation_id)
         if meta.get("message_count") != len(items):
             meta = self.update_meta(conversation_id, message_count=len(items))
-        return {"meta": self._public_meta(meta), "items": items}
+        return {"meta": self._public_meta(meta), "items": items,
+                "log_path": str(self._paths(conversation_id)[0].resolve())}  # 💾 이 대화가 저장된 파일 (화면 맨 아래 표시)
 
     def rename(self, conversation_id: str, title: str) -> dict:
         title = re.sub(r"\s+", " ", str(title)).strip()[:TITLE_MAX]
