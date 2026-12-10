@@ -3,10 +3,10 @@
 목적: Council 과 Claude 데스크톱 앱(또는 터미널 Claude Code)이 같은 작업 폴더를 번갈아 쓸 때,
 세션(대화)을 넘기지 않고도 "무엇을 했고 무엇이 남았는지"를 이어받게 한다.
 
-- 작업 모드가 끝나면 Council 이 작업 폴더의 HANDOFF.md 맨 아래에 한 항목을 덧붙인다
+- Work 모드가 끝나면 Council 이 작업 폴더의 HANDOFF.md 맨 아래에 한 항목을 덧붙인다
   (요청 · 실행 모델 · 상태 · 바뀐 파일 · 세션 ID · 결과 요약). 파일을 읽기만 한 질문은 기록하지 않는다.
 - CLAUDE.md 에 "작업이 끝나면 HANDOFF.md 에 기록" 규칙을 넣어 두면, 데스크톱 앱에서 한 작업도 같은 파일에 쌓인다.
-  Claude Code 는 작업 폴더의 CLAUDE.md 를 자동으로 읽는다 (Council 작업 모드·데스크톱 앱·터미널 모두).
+  Claude Code 는 작업 폴더의 CLAUDE.md 를 자동으로 읽는다 (Council Work 모드·데스크톱 앱·터미널 모두).
 - 파일이 너무 커지면 HANDOFF.old.md 로 옮기고 새로 시작한다 (원문은 지우지 않음).
 """
 from __future__ import annotations
@@ -136,7 +136,7 @@ def _rel(path: str, workdir: Path) -> str:
 
 def append_entry(workdir: Path, lang: str, question: str, items: list[dict], changed: list[str] | None = None,
                  source: str = "AI Council") -> Path:
-    """HANDOFF.md 에 한 항목을 덧붙인다. items: 이번 질문에서 작업 모드로 나온 답변들 (마지막이 최종 보고)."""
+    """HANDOFF.md 에 한 항목을 덧붙인다. items: 이번 질문에서 Work 모드로 나온 답변들 (마지막이 최종 보고)."""
     t = TEXT[_lang(lang)]
     workdir = Path(workdir)
     path = workdir / HANDOFF_NAME
@@ -208,8 +208,8 @@ def status(workdir: Path) -> dict:
     return {"claude_md": claude.exists(), "rule": has_rule, "handoff": (p / HANDOFF_NAME).exists()}
 
 
-# ---------- 대화 모드 → Claude 앱으로 가져가기 ----------
-# 대화 모드는 Claude Code 세션을 남기지 않으므로, 질문·결론·앞선 맥락을 한 문서로 묶어
+# ---------- Chat 모드 → Claude 앱으로 가져가기 ----------
+# Chat 모드는 Claude Code 세션을 남기지 않으므로, 질문·결론·앞선 맥락을 한 문서로 묶어
 # 클립보드에 복사하고(Claude 앱 새 대화에 붙여넣기) exports/handoff/ 에 파일로도 저장한다.
 EXPORT_MAX_CHARS = 40_000
 ROUND_EXCERPT = 2_500

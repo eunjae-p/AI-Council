@@ -47,7 +47,7 @@ PAIRS: list[tuple[str, str]] = [
     ("진행 중인 답변이 없습니다.", "No answer is in progress."),
     ("GPT/Claude 프로그램을 업데이트하는 중입니다. 끝난 뒤 다시 보내 주세요.",
      "The GPT/Claude programs are being updated. Send again when it finishes."),
-    ("작업 모드에서는 작업 폴더를 입력하세요.", "Enter a working folder for this mode."),
+    ("Work 모드에서는 작업 폴더를 입력하세요.", "Enter a working folder for this mode."),
     ("작업 폴더를 찾을 수 없습니다: {x}", "Working folder not found: {x}"),
     ("추가 폴더를 찾을 수 없습니다: {x}", "Additional folder not found: {x}"),
     ("이미지 저장 폴더는 전체 경로로 입력하세요 (예: D:\\images).", "Enter the full path of the image folder (e.g. D:\\images)."),
@@ -105,7 +105,7 @@ PAIRS: list[tuple[str, str]] = [
     ("변경 내용을 확인하지 못했습니다: {x}", "Could not read the changes: {x}"),
     ("영상 분석을 준비하지 못해 모델에 보내지 않았습니다.", "The video could not be prepared for analysis, so nothing was sent to the models."),
     ("모델 서버가 일시적으로 붐벼 요청이 거절되었습니다 (사용량 한도 초과가 아님). 잠시 후 다시 보내거나, "
-     "'모델 설정'에서 다른 모델(또는 계정 기본값)을 고르세요. 대화 모드에서는 한 번 자동으로 다시 시도합니다.",
+     "'모델 설정'에서 다른 모델(또는 계정 기본값)을 고르세요. Chat 모드에서는 한 번 자동으로 다시 시도합니다.",
      "The model server was temporarily too busy and rejected the request (not a usage limit). Send again in a moment, or "
      "pick another model (or the account default) in 'Models'. In Chat mode Council retries once automatically."),
     ("알 수 없는 명령 묶음입니다.", "Unknown command group."),

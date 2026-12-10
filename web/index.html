@@ -295,7 +295,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
         <div class="fabanner" id="faBanner" hidden></div>
         <div class="ctl">
           <div class="seg" id="mode">
-            <button data-m="chat" class="on" data-en="💬 Chat">💬 대화</button><button data-m="work" class="tip" data-tip="🛠 작업 모드 — Claude Code·Codex처럼 작업 폴더에서 직접 일합니다.&#10;· 파일 읽기·만들기·고치기, 폴더 만들기, 코드 작성, 명령 실행(설치·서버 실행 등)&#10;· 명령은 허용 목록(🛡)에 있는 것만 바로 실행되고, 나머지는 답변 아래에서 허용 여부를 묻습니다.&#10;· GPT(Codex)는 샌드박스 안에서 작업 폴더에만 쓰고, 인터넷(설치 등)은 허용됩니다.&#10;· 폴더가 Git 저장소면 끝난 뒤 바뀐 파일을 보여 주고 확정·되돌리기를 고를 수 있습니다.&#10;· 블렌더 등 연결된 도구는 🔌 Claude MCP / GPT MCP를 켜세요. 토론으로 보내면 GPT·Claude 가 먼저 읽기만 하며 분석·토론하고, 합의된 내용대로 한 모델이 한 번만 실행합니다. 운영 중인 서비스는 복사본 폴더에서 쓰는 것을 권장합니다." data-en-tip="🛠 Work mode — works directly in the folder, like Claude Code / Codex.&#10;· Read, create and edit files, make folders, write code, run commands (installs, servers…)&#10;· Only commands on the allowlist (🛡) run right away; others ask for approval below the answer.&#10;· GPT (Codex) writes only inside the folder in a sandbox; internet (installs etc.) is allowed.&#10;· If the folder is a Git repository, you can review the changed files afterwards and commit or revert.&#10;· For Blender and other connected tools, turn on 🔌 Claude MCP / GPT MCP. With Discussion, GPT and Claude first analyze read-only and discuss, then one model carries out the agreed plan once. For live services, use a copy of the folder." data-en="🛠 Work">🛠 작업</button>
+            <button data-m="chat" class="on" data-en="💬 Chat">💬 Chat</button><button data-m="work" class="tip" data-tip="🛠 Work 모드 — Claude Code·Codex처럼 작업 폴더에서 직접 일합니다.&#10;· 파일 읽기·만들기·고치기, 폴더 만들기, 코드 작성, 명령 실행(설치·서버 실행 등)&#10;· 명령은 허용 목록(🛡)에 있는 것만 바로 실행되고, 나머지는 답변 아래에서 허용 여부를 묻습니다.&#10;· GPT(Codex)는 샌드박스 안에서 작업 폴더에만 쓰고, 인터넷(설치 등)은 허용됩니다.&#10;· 폴더가 Git 저장소면 끝난 뒤 바뀐 파일을 보여 주고 확정·되돌리기를 고를 수 있습니다.&#10;· 블렌더 등 연결된 도구는 🔌 Claude MCP / GPT MCP를 켜세요. 토론으로 보내면 GPT·Claude 가 먼저 읽기만 하며 분석·토론하고, 합의된 내용대로 한 모델이 한 번만 실행합니다. 운영 중인 서비스는 복사본 폴더에서 쓰는 것을 권장합니다." data-en-tip="🛠 Work mode — works directly in the folder, like Claude Code / Codex.&#10;· Read, create and edit files, make folders, write code, run commands (installs, servers…)&#10;· Only commands on the allowlist (🛡) run right away; others ask for approval below the answer.&#10;· GPT (Codex) writes only inside the folder in a sandbox; internet (installs etc.) is allowed.&#10;· If the folder is a Git repository, you can review the changed files afterwards and commit or revert.&#10;· For Blender and other connected tools, turn on 🔌 Claude MCP / GPT MCP. With Discussion, GPT and Claude first analyze read-only and discuss, then one model carries out the agreed plan once. For live services, use a copy of the folder." data-en="🛠 Work">🛠 Work</button>
           </div>
           <div class="seg" id="target">
             <button data-v="gpt">GPT</button><button data-v="claude">Claude</button><button data-v="both" class="on tip" data-tip="⚠ 사용량 주의 — 토론은 1차 의견 2번 + 정리 1번이 기본이고, 의견이 갈리면 쟁점만 한두 번 더 묻습니다 (보통 3~5번 호출).&#10;단독 질문보다 구독 사용량이 몇 배 많고 시간도 더 걸립니다.&#10;간단한 질문·워크플로우 분석·프롬프트 작성은 GPT나 Claude 단독을, 판단이 필요한 주제에만 토론을 쓰세요." data-en-tip="⚠ Heavy usage — Discussion makes 2 first opinions + 1 summary, and asks again only on disputed points (usually 3–5 calls).&#10;Several times the usage of a single question, and slower.&#10;Use GPT or Claude alone for simple questions, workflow analysis or prompt writing; use Discussion for judgment calls."><span data-en="Discussion">토론 (Discussion)</span> <span class="warn-ico">!</span></button>
@@ -307,7 +307,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
           <span class="status" id="modelInfo"></span>
           <span class="seg" id="executor" hidden title="토론에서 합의된 내용대로 작업할 모델 — 두 모델이 먼저 읽기만 하며 분석·토론하고, 이 모델이 한 번만 실행합니다" data-en-title="Model that carries out the agreed plan — both models first analyze read-only and discuss, then this model runs it once"><button data-x="claude" class="on" data-en="Run: Claude">실행: Claude</button><button data-x="gpt" data-en="Run: GPT">실행: GPT</button></span>
           <span class="seg tip" id="imgOpts" hidden data-tip="이미지 비율 · 장수 — '묻기'를 고르면 GPT 가 만들기 전에 어떤 비율로 할지 물어봅니다" data-en-tip="Image ratio · count — with 'Ask', GPT asks which ratio to use before making an image"><button data-r="ask" data-en="Ask">묻기</button><button data-r="16:9" class="on">16:9</button><button data-r="1:1">1:1</button><button data-r="9:16">9:16</button><button data-r="4:3">4:3</button><button data-r="3:4">3:4</button><select id="imgCount" title="장수" data-en-title="Count"><option value="1" data-en="1 image">1장</option><option value="2" data-en="2 images">2장</option><option value="3" data-en="3 images">3장</option><option value="4" data-en="4 images">4장</option></select></span>
-          <input class="workdir" id="workdir" list="recentDirs" autocomplete="off"><datalist id="recentDirs"></datalist><button class="webtog gear tip" id="extraDirsBtn" hidden data-tip="📁＋ 추가 폴더 — 작업 폴더 말고도 함께 읽고 고칠 폴더를 더 지정합니다 (최대 10개, ; 로 구분).&#10;명령 실행 위치·HANDOFF.md·Git 저장점은 첫 번째 작업 폴더 기준입니다." data-en-tip="📁＋ Additional folders — more folders to read and edit besides the working folder (up to 10, separated by ;).&#10;Commands, HANDOFF.md and the Git checkpoint still use the main working folder.">📁＋</button><input class="workdir" id="extraDirs" placeholder="추가 폴더 — 여러 개는 ; 로 구분 (예: D:\shared; E:\assets)" data-en-placeholder="Additional folders — separate with ; (e.g. D:\shared; E:\assets)"><button class="webtog gear" id="cmdManage" hidden title="명령 실행 허용 목록" data-en-title="Command allowlist">🛡</button><button class="webtog tip" id="handoffToggle" hidden data-tip="📝 인수인계 기록 — 작업 모드가 끝나면 작업 폴더의 HANDOFF.md 에 요청·상태·바뀐 파일·세션·결과 요약을 덧붙입니다.&#10;Claude 데스크톱 앱에서 'HANDOFF.md 마지막 항목 보고 이어서 해줘'라고 하면 이어받습니다. 파일을 읽기만 한 질문은 기록하지 않습니다.&#10;⚠ 웹 서버가 그대로 공개하는 폴더(예: 운영 중인 사이트 폴더)라면 끄세요." data-en-tip="📝 Handoff log — after a Work-mode task, appends the request, status, changed files, session and result summary to HANDOFF.md in the working folder.&#10;In the Claude desktop app, say 'read the last entry of HANDOFF.md and continue'. Read-only questions are not logged.&#10;⚠ Turn it off for folders a web server publishes as-is (e.g. a live site folder).">📝 인수인계 켬</button><button class="webtog tip" id="fullAccessBtn" hidden data-tip="전체 권한 모드 — 이 대화의 Claude 작업 실행에서만, 명령·파일 수정·작업 폴더 밖 접근을 묻지 않고 실행합니다 (Claude Code bypassPermissions).&#10;기본은 꺼짐이며 이 대화에만 적용됩니다. MCP 도구는 지금처럼 '항상 허용'한 것만 바로 실행됩니다." data-en-tip="Full access mode — only for Claude's Work-mode runs in this chat: commands, file edits and access outside the working folder run without asking (Claude Code bypassPermissions).&#10;Off by default and applies to this chat only. MCP tools still run only if you marked them 'Always allow'.">🔓 전체 권한 끔</button><button class="webtog gear tip" id="claudeMdBtn" hidden data-tip="CLAUDE.md 준비 — 작업 폴더에 CLAUDE.md 가 없으면 틀을 만들고, 있으면 'HANDOFF.md 에 기록' 규칙만 덧붙입니다.&#10;Claude Code(데스크톱 앱·터미널·Council 작업 모드)는 이 파일을 자동으로 읽습니다." data-en-tip="Prepare CLAUDE.md — creates a template if the working folder has none, otherwise only appends the 'log to HANDOFF.md' rule.&#10;Claude Code (desktop app, terminal, Council Work mode) reads this file automatically.">📄</button>
+          <input class="workdir" id="workdir" list="recentDirs" autocomplete="off"><datalist id="recentDirs"></datalist><button class="webtog gear tip" id="extraDirsBtn" hidden data-tip="📁＋ 추가 폴더 — 작업 폴더 말고도 함께 읽고 고칠 폴더를 더 지정합니다 (최대 10개, ; 로 구분).&#10;명령 실행 위치·HANDOFF.md·Git 저장점은 첫 번째 작업 폴더 기준입니다." data-en-tip="📁＋ Additional folders — more folders to read and edit besides the working folder (up to 10, separated by ;).&#10;Commands, HANDOFF.md and the Git checkpoint still use the main working folder.">📁＋</button><input class="workdir" id="extraDirs" placeholder="추가 폴더 — 여러 개는 ; 로 구분 (예: D:\shared; E:\assets)" data-en-placeholder="Additional folders — separate with ; (e.g. D:\shared; E:\assets)"><button class="webtog gear" id="cmdManage" hidden title="명령 실행 허용 목록" data-en-title="Command allowlist">🛡</button><button class="webtog tip" id="handoffToggle" hidden data-tip="📝 인수인계 기록 — Work 모드가 끝나면 작업 폴더의 HANDOFF.md 에 요청·상태·바뀐 파일·세션·결과 요약을 덧붙입니다.&#10;Claude 데스크톱 앱에서 'HANDOFF.md 마지막 항목 보고 이어서 해줘'라고 하면 이어받습니다. 파일을 읽기만 한 질문은 기록하지 않습니다.&#10;⚠ 웹 서버가 그대로 공개하는 폴더(예: 운영 중인 사이트 폴더)라면 끄세요." data-en-tip="📝 Handoff log — after a Work-mode task, appends the request, status, changed files, session and result summary to HANDOFF.md in the working folder.&#10;In the Claude desktop app, say 'read the last entry of HANDOFF.md and continue'. Read-only questions are not logged.&#10;⚠ Turn it off for folders a web server publishes as-is (e.g. a live site folder).">📝 인수인계 켬</button><button class="webtog tip" id="fullAccessBtn" hidden data-tip="전체 권한 모드 — 이 대화의 Claude 작업 실행에서만, 명령·파일 수정·작업 폴더 밖 접근을 묻지 않고 실행합니다 (Claude Code bypassPermissions).&#10;기본은 꺼짐이며 이 대화에만 적용됩니다. MCP 도구는 지금처럼 '항상 허용'한 것만 바로 실행됩니다." data-en-tip="Full access mode — only for Claude's Work-mode runs in this chat: commands, file edits and access outside the working folder run without asking (Claude Code bypassPermissions).&#10;Off by default and applies to this chat only. MCP tools still run only if you marked them 'Always allow'.">🔓 전체 권한 끔</button><button class="webtog gear tip" id="claudeMdBtn" hidden data-tip="CLAUDE.md 준비 — 작업 폴더에 CLAUDE.md 가 없으면 틀을 만들고, 있으면 'HANDOFF.md 에 기록' 규칙만 덧붙입니다.&#10;Claude Code(데스크톱 앱·터미널·Council Work 모드)는 이 파일을 자동으로 읽습니다." data-en-tip="Prepare CLAUDE.md — creates a template if the working folder has none, otherwise only appends the 'log to HANDOFF.md' rule.&#10;Claude Code (desktop app, terminal, Council Work mode) reads this file automatically.">📄</button>
         </div>
         <div id="modelsHome" hidden></div><div class="models" id="models">
           <label><span data-en="GPT model (Codex CLI)">GPT 모델 (Codex CLI)</span>
@@ -356,7 +356,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.30.2'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.30.3'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -513,10 +513,10 @@ function renderCard(box, c) {
     d.append(b, cp); }
   if ((c.actions || []).length) { const d = sec(T('👉 다음에 할 일', '👉 Next steps'), 'cacts'); const ol = el('ol');
     c.actions.forEach(a => { const li = el('li'); li.append(el('span', '', a.text));
-      if (a.work) { const b = el('button', 'ghost small', T('🛠 작업 모드로', '🛠 To work mode'));
-        b.title = T('이 할 일을 작업 모드 입력창에 넣습니다 (보내기 전에 작업 폴더를 확인하세요)', 'Puts this step into the work-mode input (check the working folder before sending)');
+      if (a.work) { const b = el('button', 'ghost small', T('🛠 Work 모드로', '🛠 To work mode'));
+        b.title = T('이 할 일을 Work 모드 입력창에 넣습니다 (보내기 전에 작업 폴더를 확인하세요)', 'Puts this step into the work-mode input (check the working folder before sending)');
         b.onclick = () => { if (S.running) return toast(T('답변 생성 중에는 쓸 수 없습니다', 'Not available while an answer is being generated'), true);
-          setMode('work'); $('#q').value = a.text; $('#q').focus(); toast(T('작업 모드 입력창에 넣었습니다. 작업 폴더를 확인하고 보내세요.', 'Added to the work-mode input. Check the working folder, then send.')); };
+          setMode('work'); $('#q').value = a.text; $('#q').focus(); toast(T('Work 모드 입력창에 넣었습니다. 작업 폴더를 확인하고 보내세요.', 'Added to the work-mode input. Check the working folder, then send.')); };
         li.append(b); }
       ol.append(li); });
     d.append(ol); }
@@ -547,7 +547,7 @@ function msgEl(item, index) {
   if (item.mcp) head.append(el('span', 'badge web', '🔌 MCP'));
   if (item.full_access) head.append(el('span', 'badge danger', T('⚠ 전체 권한', '⚠ Full access')));
   if (item.mode === 'image') head.append(el('span', 'badge', T('🎨 이미지', '🎨 Image') + (item.save_dir ? ' · ' + item.save_dir : '')));
-  else if (['work', 'edit', 'read'].includes(item.mode)) head.append(el('span', 'badge', (item.mode === 'read' ? T('🛠 작업 · 읽기 전용', '🛠 Work · read-only') : T('🛠 작업', '🛠 Work')) + (item.workdir ? ' · ' + item.workdir : '') + (item.extra_dirs && item.extra_dirs.length ? T(` · 추가 폴더 ${item.extra_dirs.length}개`, ` · +${item.extra_dirs.length} folder(s)`) : '')));
+  else if (['work', 'edit', 'read'].includes(item.mode)) head.append(el('span', 'badge', (item.mode === 'read' ? T('🛠 Work · 읽기 전용', '🛠 Work · read-only') : T('🛠 Work', '🛠 Work')) + (item.workdir ? ' · ' + item.workdir : '') + (item.extra_dirs && item.extra_dirs.length ? T(` · 추가 폴더 ${item.extra_dirs.length}개`, ` · +${item.extra_dirs.length} folder(s)`) : '')));
   if (item.cli_model) head.append(el('span', '', item.cli_model));
   if (item.elapsed) head.append(el('span', '', `${item.elapsed}s`));
   if (item.tokens && item.tokens.total) {
@@ -566,7 +566,7 @@ function msgEl(item, index) {
   const body = el('div', 'content'); if (item.card) renderCard(body, item.card); else renderText(body, item.content === '…' ? '' : item.content);
   box.append(head);
   if (item.role === 'assistant' && !['work', 'edit', 'read', 'image'].includes(item.mode) && (item.model === 'Council' || !item.round) && item.id) {
-    // 대화 모드 답변·토론 결론 → Claude 데스크톱 앱으로 (질문·결론·앞선 맥락을 한 문서로 복사 + 파일 저장)
+    // Chat 모드 답변·토론 결론 → Claude 데스크톱 앱으로 (질문·결론·앞선 맥락을 한 문서로 복사 + 파일 저장)
     const go = el('button', 'ghost small', T('🖥 Claude 앱으로 가져가기', '🖥 Take to Claude app'));
     go.title = T('질문·결론·앞선 대화 맥락을 한 문서로 묶어 복사합니다. Claude 데스크톱 앱 새 대화에 붙여넣으면 이어집니다.', 'Copies the question, conclusion and earlier context as one document. Paste it into a new chat in the Claude desktop app to continue.');
     go.onclick = () => takeToClaudeApp(item);
@@ -696,8 +696,8 @@ function mcpDenialCard(item, index) {
   row.append(once, always, no); c.append(row);
   return c;
 }
-// ---------- 작업 모드: 허용 목록에 없어 막힌 명령 ----------
-// 🖥 대화 모드 → Claude 앱으로 가져가기 (대화 모드는 Claude Code 세션이 없어 문서로 넘긴다)
+// ---------- Work 모드: 허용 목록에 없어 막힌 명령 ----------
+// 🖥 Chat 모드 → Claude 앱으로 가져가기 (Chat 모드는 Claude Code 세션이 없어 문서로 넘긴다)
 async function takeToClaudeApp(item) {
   let r; try { r = await api('/api/handoff/export', { conversation_id:S.current, item_id:item.id }); } catch (e) { return toast(e.message, true); }
   const copied = await copySilent(r.text);
@@ -796,7 +796,7 @@ async function openCmdManager() {
   const body = el('div'), list = el('div', 'mcplist'), add = el('div', 'row'), inp = el('input'), addBtn = el('button', 'small', T('추가', 'Add'));
   const preset = el('button', 'small', T('개발 명령 한 번에 허용', 'Allow common dev commands')), count = el('div', 'k');
   inp.placeholder = T('예: npm install', 'e.g. npm install'); inp.style.flex = '1'; inp.style.padding = '6px 9px';
-  body.append(el('div', '', T('작업 모드에서 묻지 않고 바로 실행할 명령입니다. 명령이 여기 적힌 단어로 시작하면 실행되고, 아니면 답변 아래에서 허용 여부를 묻습니다.', 'Commands that run without asking in Work mode. A command runs right away if it starts with one of these; otherwise you are asked below the answer.')), count, list, add);
+  body.append(el('div', '', T('Work 모드에서 묻지 않고 바로 실행할 명령입니다. 명령이 여기 적힌 단어로 시작하면 실행되고, 아니면 답변 아래에서 허용 여부를 묻습니다.', 'Commands that run without asking in Work mode. A command runs right away if it starts with one of these; otherwise you are asked below the answer.')), count, list, add);
   let fresh = new Set();
   const render = st => { noteCmdState(st); list.innerHTML = '';
     const dev = st.dev_preset || [], have = new Set(st.allowed.map(x => x.prefix));
@@ -1077,10 +1077,10 @@ async function loadList() {
   S.list = data.items; renderList();
 }
 const MODE_ICON = {
-  chat: { label: T('대화 모드', 'Chat mode'), svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>' },
+  chat: { label: T('Chat 모드', 'Chat mode'), svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>' },
   edit: { label: T('수정 모드', 'Edit mode'), svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>' },
   image: { label: T('이미지 모드', 'Image mode'), svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>' },
-  work: { label: T('작업 모드', 'Work mode'), svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>' },
+  work: { label: T('Work 모드', 'Work mode'), svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>' },
 };
 function convIcons(x) {
   const modes = [...new Set((x.modes && x.modes.length ? x.modes : ['chat']).map(m => m === 'edit' ? 'work' : m))].filter(m => MODE_ICON[m]);
@@ -1424,7 +1424,7 @@ function updateFullAccessUI() {
 }
 async function setFullAccess(on) {
   if (S.running) return toast(T('답변 생성 중에는 바꿀 수 없습니다', 'Cannot change this while an answer is being generated'), true);
-  if (on && !confirm(T('⚠ 전체 권한 모드를 이 대화에서 켤까요?\n\n켜면 이 대화의 작업 모드에서 Claude 가:\n· 모든 명령을 묻지 않고 실행합니다 (삭제·설치·서버 조작 포함)\n· 작업 폴더 밖(다른 드라이브·네트워크 드라이브 Z: 등)의 파일도 읽고 고칠 수 있습니다\n· 잘못 지시하거나 모델이 실수하면 되돌리기 어려운 변경이 생길 수 있습니다\n\n그대로인 것: 대화·이미지 모드, 토론의 계획·검토 단계, GPT, MCP 도구 승인(항상 허용한 것만 실행)\n이 대화에만 적용되고 새 대화로 이어지지 않습니다. 운영 서버 작업 전에는 백업을 먼저 하세요.\n\n위험을 이해하고 켭니다.',
+  if (on && !confirm(T('⚠ 전체 권한 모드를 이 대화에서 켤까요?\n\n켜면 이 대화의 Work 모드에서 Claude 가:\n· 모든 명령을 묻지 않고 실행합니다 (삭제·설치·서버 조작 포함)\n· 작업 폴더 밖(다른 드라이브·네트워크 드라이브 Z: 등)의 파일도 읽고 고칠 수 있습니다\n· 잘못 지시하거나 모델이 실수하면 되돌리기 어려운 변경이 생길 수 있습니다\n\n그대로인 것: 대화·이미지 모드, 토론의 계획·검토 단계, GPT, MCP 도구 승인(항상 허용한 것만 실행)\n이 대화에만 적용되고 새 대화로 이어지지 않습니다. 운영 서버 작업 전에는 백업을 먼저 하세요.\n\n위험을 이해하고 켭니다.',
       '⚠ Turn on full access mode for this chat?\n\nIn Work mode in this chat, Claude will:\n· run every command without asking (including deleting, installing, server operations)\n· read and change files outside the working folder (other drives, network drive Z:, etc.)\n· possibly make changes that are hard to undo if instructed wrongly or if the model makes a mistake\n\nUnchanged: Chat/Image modes, discussion planning/review steps, GPT, MCP approvals (only always-allowed tools run)\nApplies to this chat only and is not carried into new chats. Back up live servers first.\n\nI understand the risk and turn it on.'))) return;
   try {
     if (!S.current) await newConversation();
@@ -1456,7 +1456,7 @@ function setTarget(v) { S.target = v; store.set('councilTarget', v); document.qu
 document.querySelectorAll('#mode button').forEach(b => b.onclick = () => setMode(b.dataset.m));
 function setMode(m) { if (m !== 'work') m = 'chat';
   S.mode = m; store.set('councilMode', m); document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); $('#workdir').classList.toggle('show', m === 'work'); $('#cmdManage').hidden = m !== 'work'; $('#extraDirsBtn').hidden = m !== 'work'; updateExtraDirsUI(); if (typeof updateFullAccessUI === 'function' && $('#fullAccessBtn')) setTimeout(updateFullAccessUI); $('#handoffToggle').hidden = m !== 'work'; $('#claudeMdBtn').hidden = m !== 'work'; syncImgOpts(); if ($('#executor')) syncExecutor(); $('#workdir').placeholder = T('작업 폴더 (예: D:\\my-project) — 이 폴더에서 파일을 만들고 고치고 명령을 실행합니다', 'Working folder (e.g. D:\\my-project) — files are created/edited and commands run here'); $('#q').placeholder = m === 'work' ? T('할 일을 적어 주세요 — 예: 이 폴더에 Flask 서버를 만들고 실행해줘 (Enter 보내기 · Shift+Enter 줄바꿈)', 'Describe the task — e.g. create a Flask server in this folder and run it (Enter to send · Shift+Enter for a new line)') : T('질문을 입력하세요 · 📎·끌어다 놓기·Ctrl+V로 JSON·이미지·영상 첨부 (Enter 보내기 · Shift+Enter 줄바꿈)', 'Ask anything · attach JSON, images or video with 📎, drag & drop or Ctrl+V (Enter to send · Shift+Enter for a new line)'); }
-// 🎨 비율·장수: 대화 모드에서 🎨 이미지를 켰을 때만
+// 🎨 비율·장수: Chat 모드에서 🎨 이미지를 켰을 때만
 function syncImgOpts() { $('#imgOpts').hidden = true; }  // V0.30.0: 비율·장수 선택줄 없앰 — 기본 16:9 · 1장, 대화에서 "정사각형으로"·"3장"처럼 말하면 그대로
 // 📁 작업 폴더·추가 폴더는 대화마다 따로 기억 (다른 대화로 옮기면 그 대화의 폴더로 바뀜, 새 대화는 비어 있음)
 const DIRS_KEY = 'councilConvDirs', DIRS_MAX = 300, RECENT_KEY = 'councilRecentDirs';
@@ -1485,7 +1485,7 @@ function fillRecentDirs(r) {
   const dl = $('#recentDirs'); if (dl) dl.replaceChildren(...r.map(v => { const o = el('option'); o.value = v; return o; }));
 }
 $('#workdir').addEventListener('input', () => saveDirs(S.current));
-// 📁＋ 작업 모드 추가 폴더: ';' 또는 줄바꿈으로 구분. 기준(명령 실행·HANDOFF·저장점)은 작업 폴더
+// 📁＋ Work 모드 추가 폴더: ';' 또는 줄바꿈으로 구분. 기준(명령 실행·HANDOFF·저장점)은 작업 폴더
 function extraDirsList() { return $('#extraDirs').value.split(/[;\n]+/).map(x => x.trim().replace(/^"+|"+$/g, '').trim()).filter(Boolean); }
 function updateExtraDirsUI() {
   const n = extraDirsList().length, b = $('#extraDirsBtn'); if (!b) return;
@@ -2022,7 +2022,7 @@ window.addEventListener('hashchange', () => { const id = (location.hash.match(/^
   S.imgRatio = ({ square:'1:1', landscape:'16:9', portrait:'9:16' })[store.get('councilImgRatio')] || store.get('councilImgRatio') || '16:9';
   if (!document.querySelector(`#imgOpts button[data-r="${S.imgRatio}"]`)) S.imgRatio = '16:9'; document.querySelectorAll('#imgOpts button').forEach(x => x.classList.toggle('on', x.dataset.r === S.imgRatio));
   $('#imgCount').value = store.get('councilImgCount') || '1';
-  setMode('chat'); // 기본값은 항상 대화 모드
+  setMode('chat'); // 기본값은 항상 Chat 모드
   applyTheme(store.get('councilTheme') || 'dark');
   applyFeatures(FEATURE_DEFAULTS);  // 서버 설정을 받기 전 기본값 (GPT·Claude 앱처럼 모두 켬)
   api('/api/settings').then(st => applyFeatures(st.features)).catch(() => {});

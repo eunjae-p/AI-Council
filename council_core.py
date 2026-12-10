@@ -74,7 +74,7 @@ class CliFailure(RuntimeError):
                         f"터미널에서 '{LOGIN_HINT.get(self.name, self.name + ' login')}' 를 실행한 뒤 다시 보내세요.")
         if is_capacity_error(blob):
             tips.append("모델 서버가 일시적으로 붐벼 요청이 거절되었습니다 (사용량 한도 초과가 아님). 잠시 후 다시 보내거나, "
-                        "'모델 설정'에서 다른 모델(또는 계정 기본값)을 고르세요. 대화 모드에서는 한 번 자동으로 다시 시도합니다.")
+                        "'모델 설정'에서 다른 모델(또는 계정 기본값)을 고르세요. Chat 모드에서는 한 번 자동으로 다시 시도합니다.")
         if "rate limit" in blob or "usage limit" in blob:
             tips.append("구독 사용량 한도에 도달했을 수 있습니다. 잠시 후 다시 시도하거나 다른 모델을 선택하세요.")
         return "\n→ ".join(tips)
@@ -155,14 +155,14 @@ def resolve_command(name: str) -> list[str]:
 
 def codex_args(model: str = "", web: bool = False, disable_mcp: list[str] | tuple = (), write: bool = False) -> list[str]:
     args = ["--search"] if web else []  # --search, -c 는 exec 앞에 오는 전체 옵션
-    if write:  # 작업 모드: 샌드박스 안에서 인터넷 허용 (npm·pip 설치 등). 쓰기는 여전히 작업 폴더 안만
+    if write:  # Work 모드: 샌드박스 안에서 인터넷 허용 (npm·pip 설치 등). 쓰기는 여전히 작업 폴더 안만
         args += ["-c", "sandbox_workspace_write.network_access=true"]
     for server in disable_mcp:  # Codex 에 등록된 MCP 서버는 이번 실행에서 끈다 (GPT 쪽 MCP 는 아직 미지원)
         args += ["-c", f"mcp_servers.{server}.enabled=false"]
     args.append("exec")
     if model and model != ACCOUNT_DEFAULT:
         args += ["--model", model]
-    # 작업 모드: 작업 폴더 안에서만 쓰기·명령 실행이 되는 샌드박스 (인터넷은 위 설정으로 허용). 그 외에는 읽기 전용
+    # Work 모드: 작업 폴더 안에서만 쓰기·명령 실행이 되는 샌드박스 (인터넷은 위 설정으로 허용). 그 외에는 읽기 전용
     args += ["--ephemeral", "--skip-git-repo-check", "--sandbox", "workspace-write" if write else "read-only", "--color", "never"]
     return args
 
@@ -170,7 +170,7 @@ def codex_args(model: str = "", web: bool = False, disable_mcp: list[str] | tupl
 def claude_args(model: str = "", stream: bool = False, persist: bool = False) -> list[str]:
     # JSON 출력: 답변 본문(result)과 실제로 쓴 모델(modelUsage)을 함께 받는다
     # stream: 도구를 쓰는 실행은 한 줄씩(stream-json) 받아 진행 상황(어떤 도구·명령을 쓰는지)을 화면에 보여 준다
-    # persist: 작업 모드는 세션을 남겨, 승인 후 같은 세션을 이어서(--resume) 실행한다 (처음부터 다시 하지 않게)
+    # persist: Work 모드는 세션을 남겨, 승인 후 같은 세션을 이어서(--resume) 실행한다 (처음부터 다시 하지 않게)
     keep = [] if persist else ["--no-session-persistence"]
     args = ["-p", *keep, "--output-format", "stream-json", "--verbose"] if stream else \
         ["-p", *keep, "--output-format", "json"]
@@ -366,7 +366,7 @@ def run_cli(name: str, arguments: list[str], prompt: str, timeout: int = TIMEOUT
     return stdout
 
 
-# ---------- 대화 모드 / 작업 모드 ----------
+# ---------- Chat 모드 / Work 모드 ----------
 # chat: 도구 없음 · work: 작업 폴더에서 읽기·만들기·고치기·명령 실행(허용 목록 + 승인)
 # read: 작업 폴더 읽기만 (토론 1·2라운드의 계획 단계에서 내부적으로 사용) · edit: 예전 이름 (= work)
 # image: 🎨 이미지 생성 (GPT 가 Codex 이미지 생성 도구로 만들고, 작업 폴더 = 저장 폴더)
@@ -429,7 +429,7 @@ _UNKNOWN_FLAG = ("unknown option", "unexpected argument", "unrecognized", "unkno
 
 
 def chat_dir() -> Path:
-    """대화 모드에서 CLI를 실행할 빈 폴더 (프로젝트 파일에 접근하지 않게)."""
+    """Chat 모드에서 CLI를 실행할 빈 폴더 (프로젝트 파일에 접근하지 않게)."""
     path = Path(tempfile.gettempdir()) / "ai-council-chat"
     path.mkdir(parents=True, exist_ok=True)
     return path
@@ -437,7 +437,7 @@ def chat_dir() -> Path:
 
 def check_workdir(workdir: str) -> Path:
     if not workdir or not workdir.strip():
-        raise ValueError("작업 모드에서는 작업 폴더를 입력하세요.")
+        raise ValueError("Work 모드에서는 작업 폴더를 입력하세요.")
     path = Path(workdir.strip().strip('"')).expanduser()
     if not path.is_dir():
         raise ValueError(f"작업 폴더를 찾을 수 없습니다: {path}")
@@ -448,7 +448,7 @@ MAX_EXTRA_DIRS = 10
 
 
 def check_extra_dirs(value, workdir: Path | None) -> list[Path]:
-    """작업 모드의 추가 폴더 (선택). 목록 또는 ';'·줄바꿈으로 구분한 문자열.
+    """Work 모드의 추가 폴더 (선택). 목록 또는 ';'·줄바꿈으로 구분한 문자열.
     작업 폴더 자신·그 안의 폴더·중복은 빼고, 없는 폴더는 오류. 기준(실행 위치·HANDOFF·저장점)은 작업 폴더 그대로."""
     if isinstance(value, str):
         raw = re.split(r"[;\r\n]+", value)
@@ -485,12 +485,12 @@ def call_model(which: str, model: str, prompt: str, mode: str = "chat", workdir:
     CLI가 웹 검색 옵션을 모르면 웹 검색 없이 다시 시도하고 info["web_fallback"]=True 로 알린다.
     mcp_allow: None 이면 MCP 끔. 목록이면 Claude 의 MCP 를 켜고 그 도구들만 승인 없이 실행 허용
                (나머지 MCP 도구는 CLI 가 막고, 막힌 호출은 info["permission_denials"] 로 돌려준다).
-    cmd_allow: 작업 모드에서 묻지 않고 실행할 명령 접두어 (council_commands). 나머지 명령은 막히고 승인 요청.
+    cmd_allow: Work 모드에서 묻지 않고 실행할 명령 접두어 (council_commands). 나머지 명령은 막히고 승인 요청.
     codex_mcp: GPT(Codex) 에 등록된 MCP 서버(블렌더 등)를 켠다. 끄면 이번 실행에서 모두 끈다.
-    resume: Claude 작업 모드에서 승인 후 이어서 실행할 세션 ID (--resume). info["claude_session"] 에 새 세션 ID.
+    resume: Claude Work 모드에서 승인 후 이어서 실행할 세션 ID (--resume). info["claude_session"] 에 새 세션 ID.
     full_access: 전체 권한 모드 (사용자가 그 대화에서 켠 경우만). Claude 작업 실행(work)에만 --permission-mode bypassPermissions.
                  mcp_ask: 그때도 승인 카드로 묻게 할 MCP 도구(ask 규칙), settings_dir 에 설정 파일을 만들어 --settings 로 넘긴다.
-    extra_dirs: 작업 모드의 추가 폴더 (--add-dir). Claude 는 작업·읽기 단계 모두, Codex 는 쓰기 샌드박스(work)일 때만.
+    extra_dirs: Work 모드의 추가 폴더 (--add-dir). Claude 는 작업·읽기 단계 모두, Codex 는 쓰기 샌드박스(work)일 때만.
                 Codex CLI 가 --add-dir 을 모르면 추가 폴더 없이 다시 시도하고 info["extra_dirs_dropped"]=True."""
     try:
         return _call_model_web(which, model, prompt, mode, workdir, timeout, info, cancel, images, image_dir, web,
@@ -498,7 +498,7 @@ def call_model(which: str, model: str, prompt: str, mode: str = "chat", workdir:
     except Cancelled:
         raise
     except CliFailure as exc:
-        # 서버 혼잡: 파일을 고치지 않는 호출(대화·읽기 전용)만 잠시 뒤 한 번 다시 시도 (작업 모드는 중간까지 한 일을 반복할 수 있어 제외)
+        # 서버 혼잡: 파일을 고치지 않는 호출(대화·읽기 전용)만 잠시 뒤 한 번 다시 시도 (Work 모드는 중간까지 한 일을 반복할 수 있어 제외)
         if mode in WRITE_MODES or mode == "image" or not is_capacity_error(f"{exc.stderr}\n{exc.stdout}"):
             raise
         if info is not None:
@@ -577,7 +577,7 @@ def _call_model(which, model, prompt, mode, workdir, timeout, info, cancel, imag
             extra = ["--tools", ",".join(builtin)]  # 기본 도구는 읽기·웹 검색만 (빈 문자열이면 없음)
             if mode in FOLDER_MODES and image_dir:  # 첨부 이미지·풀린 ZIP 폴더 읽기
                 extra += ["--add-dir", str(image_dir)]
-            for d in extra_dirs:  # 작업 모드의 추가 폴더 (작업 단계: 읽기·쓰기, 토론 계획·검토: 읽기)
+            for d in extra_dirs:  # Work 모드의 추가 폴더 (작업 단계: 읽기·쓰기, 토론 계획·검토: 읽기)
                 extra += ["--add-dir", d]
             approved = (WEB_TOOLS.split(",") if web else []) + [t for t in (mcp_allow or []) if t.startswith("mcp__")]
             if mode in WRITE_MODES:
@@ -609,7 +609,7 @@ def _call_model(which, model, prompt, mode, workdir, timeout, info, cancel, imag
         # 도구를 쓰는 실행: 한 줄씩 받아 어떤 도구·명령을 쓰는지 바로 보여 준다
         base = claude_args(model, stream=True, persist=mode in WRITE_MODES)
         if mode in WRITE_MODES:
-            # 작업 모드: 허용 목록에 없는 명령·MCP 도구가 막히면 그 자리에서 멈춘다 (건너뛰고 다음 작업을 하지 않게)
+            # Work 모드: 허용 목록에 없는 명령·MCP 도구가 막히면 그 자리에서 멈춘다 (건너뛰고 다음 작업을 하지 않게)
             watch = PermissionWatch(info)
             info["_watch"] = watch
             info["on_line"] = lambda line, cb=info["on_progress"], w=watch: (w.feed(line), _claude_progress(line, cb))

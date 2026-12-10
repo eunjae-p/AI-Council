@@ -4,7 +4,7 @@
 - 기본은 꺼짐. 켜도 **사용자가 허용한 도구만** 승인 없이 실행된다 (Claude Code 의 --allowedTools).
 - 허용하지 않은 도구를 모델이 쓰려 하면 CLI 가 실행을 거부하고(permission_denials), Council 이 화면에
   "이 도구를 쓰려 합니다 — 허용/거부"를 보여 준다. 사용자가 허용하면 그 도구를 열고 다시 답하게 한다.
-- 작업 모드의 "전체 권한 모드"(대화별로 사용자가 켬, bypassPermissions)에서도 MCP 는 지금처럼 '항상 허용'한 도구만
+- Work 모드의 "전체 권한 모드"(대화별로 사용자가 켬, bypassPermissions)에서도 MCP 는 지금처럼 '항상 허용'한 도구만
   바로 실행된다: 허용하지 않은 도구는 ask 규칙(ask_rules)으로 넘겨, 화면 없는 실행(-p)에서는 거절 → 승인 카드가 뜬다.
 - 현재는 Claude(Claude Code) 의 MCP 만 지원. Claude Code 는 claude.ai 계정에 연결된 커넥터도 불러온다.
   GPT(Codex) 쪽 MCP 는 승인 흐름을 확인하기 전까지 Council 에서 끈다.

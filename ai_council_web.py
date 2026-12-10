@@ -58,16 +58,16 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.30.2"
+VERSION = "0.30.3"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
 MAX_BODY = 12_000_000
-ATTACH_TIMEOUT = 300  # 첨부·작업 모드는 분석량이 많아 제한 시간을 늘림
+ATTACH_TIMEOUT = 300  # 첨부·Work 모드는 분석량이 많아 제한 시간을 늘림
 WEB_TIMEOUT = 480     # 웹 검색을 켜면 검색·페이지 읽기 시간이 더 걸림
 HEARTBEAT_SECONDS = 15  # 응답 스트림 유지 신호 간격 (출력 없는 긴 작업 중 연결이 끊기지 않게)
-WORK_TIMEOUT = 900    # 작업 모드: 이 시간(초) 동안 진행 상황이 전혀 없을 때만 멈춤 (진행 중이면 계속)
-WORK_HARD_LIMIT = 3600  # 작업 모드: 진행 중이어도 넘지 않는 전체 상한. 넘으면 멈추고 '이어서 진행' 가능
+WORK_TIMEOUT = 900    # Work 모드: 이 시간(초) 동안 진행 상황이 전혀 없을 때만 멈춤 (진행 중이면 계속)
+WORK_HARD_LIMIT = 3600  # Work 모드: 진행 중이어도 넘지 않는 전체 상한. 넘으면 멈추고 '이어서 진행' 가능
 _emit_lock = threading.Lock()  # 토론 모드는 두 모델이 동시에 결과를 보냄
 
 store = ConversationStore()
@@ -587,7 +587,7 @@ class Handler(BaseHTTPRequestHandler):
                 cmd_store.set_allowed(prefix, bool(body.get("allowed", True)))
                 self.send_json(cmd_store.state())
             elif path == "/api/handoff/export":
-                # 대화 모드 답변·토론 결론 → Claude 앱에 붙여넣을 문서 (클립보드용 본문 + exports/handoff/ 파일)
+                # Chat 모드 답변·토론 결론 → Claude 앱에 붙여넣을 문서 (클립보드용 본문 + exports/handoff/ 파일)
                 conversation_id = store.check_id(str(body.get("conversation_id", "")))
                 items = store.load_messages(conversation_id)
                 ref = str(body.get("item_id", ""))
@@ -787,23 +787,23 @@ class Handler(BaseHTTPRequestHandler):
             if mode not in MODES or mode == "read":
                 raise ValueError("지원하지 않는 모드입니다.")
             if mode == "edit":
-                mode = "work"  # 예전 수정 모드 = 작업 모드
+                mode = "work"  # 예전 수정 모드 = Work 모드
             legacy_image = mode == "image"
-            if legacy_image:  # 예전 🎨 이미지 모드 = 대화 모드 + 🎨 대화 중 이미지 (GPT)
+            if legacy_image:  # 예전 🎨 이미지 모드 = Chat 모드 + 🎨 대화 중 이미지 (GPT)
                 mode, target = "chat", "gpt"
             workdir = check_workdir(str(body.get("workdir", ""))) if mode in FOLDER_MODES else None
-            # 🛠 작업 모드의 추가 폴더 (선택): 기준은 작업 폴더(실행 위치·HANDOFF·저장점), 추가 폴더는 --add-dir
+            # 🛠 Work 모드의 추가 폴더 (선택): 기준은 작업 폴더(실행 위치·HANDOFF·저장점), 추가 폴더는 --add-dir
             self.extra_dirs = check_extra_dirs(body.get("extra_dirs"), workdir) if mode == "work" else []
             self.image_opts = {"ratio": council_image.norm_ratio(body.get("image_ratio")),
                                "count": max(1, min(council_image.MAX_COUNT, int(body.get("image_count") or 1)))}
             files = council_attach.validate(body.get("attachments"), store.data_dir, conversation_id)
             web = bool(body.get("web"))
             # 💰 절약 모드는 V0.30.0 에서 없앰 (모델은 각 CLI 기본 동작 그대로, 예전 요청의 "saver" 값은 무시)
-            # 🎨 대화 중 이미지 생성 (대화 모드 + GPT 대상일 때만)
+            # 🎨 대화 중 이미지 생성 (Chat 모드 + GPT 대상일 때만)
             # 저장 폴더는 ⚙ 환경설정 (기본 = Council 폴더의 image)
             self.chat_image = (bool(body.get("chat_image")) or legacy_image) and mode == "chat" and target == "gpt"
             self.chat_image_dir = settings.image_dir() if self.chat_image else None
-            self.handoff = bool(body.get("handoff"))  # 작업 모드가 끝나면 작업 폴더 HANDOFF.md 에 인수인계 기록
+            self.handoff = bool(body.get("handoff"))  # Work 모드가 끝나면 작업 폴더 HANDOFF.md 에 인수인계 기록
             mcp = bool(body.get("mcp_claude", body.get("mcp")))  # Claude MCP (예전 이름: mcp)
             mcp_gpt = bool(body.get("mcp_gpt"))                     # GPT(Codex) MCP
             resume = str(body.get("resume") or "")[:100]           # 승인 후 이어서 실행할 Claude 세션
@@ -876,7 +876,7 @@ class Handler(BaseHTTPRequestHandler):
             self.emit("warning", text="장기 요약 갱신에 실패했습니다. 원문은 그대로이며 최근 대화만으로 답변합니다.\n" + result["error"][:800])
 
         # 2) 컨텍스트는 질문 저장 전에 만든다 (질문은 별도 섹션으로 전달)
-        # 전체 권한 모드: 이 대화에 켜져 있고 작업 모드일 때만 (요청 값이 아니라 저장된 대화 설정을 따른다)
+        # 전체 권한 모드: 이 대화에 켜져 있고 Work 모드일 때만 (요청 값이 아니라 저장된 대화 설정을 따른다)
         full_access = mode == "work" and bool(store.get_meta(conversation_id).get("full_access"))
         mcp_ask: list[str] = []
         context, info = build_context(store, conversation_id, RECENT_BUDGET_CHARS)
@@ -895,7 +895,7 @@ class Handler(BaseHTTPRequestHandler):
             if resent:
                 images = council_attach.images_for(resent)
                 attach_block += council_attach.prompt_block(resent, resent=True)
-        has_archive = any(it.get("folder") for it in attached)  # 풀린 ZIP 폴더도 읽을 수 있게 (작업 모드)
+        has_archive = any(it.get("folder") for it in attached)  # 풀린 ZIP 폴더도 읽을 수 있게 (Work 모드)
         image_dir = council_attach.attach_dir(store.data_dir, conversation_id) if (images or has_archive) else None
         failed_media = [it for it in attached if it.get("error")]
         if failed_media:
@@ -931,7 +931,7 @@ class Handler(BaseHTTPRequestHandler):
                     pass
             st = {**st, "allowed": sorted(set(st.get("allowed") or []) | set(allow_once or []))}
             mcp_ask = council_mcp.ask_rules(st) or (["mcp__*"] if not st.get("allowed") else [])
-        # 작업 모드 명령: 허용 목록 + 이번 질문에서만 허용한 명령 접두어
+        # Work 모드 명령: 허용 목록 + 이번 질문에서만 허용한 명령 접두어
         cmd_allow = sorted(set(cmd_store.allowed()) | set(cmd_once or [])) if mode == "work" else None
         # 작업 폴더가 깨끗한 Git 저장소면 끝난 뒤 바뀐 파일을 보여 주고 확정/되돌리기 (아니면 건너뜀)
         track_git = False
@@ -1325,7 +1325,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.emit("model_error", model="Council", text=errors["Council"])
                     stopped = stopped or token.cancelled
             if mode == "work" and "Council" in answers and not token.cancelled:
-                # 작업 모드 토론: 둘 다 읽기만 하며 분석 → 토론 → 합의된 작업 명세 → 한 모델이 실행하고 스스로 확인 → 끝.
+                # Work 모드 토론: 둘 다 읽기만 하며 분석 → 토론 → 합의된 작업 명세 → 한 모델이 실행하고 스스로 확인 → 끝.
                 # (V0.29.0: 구현 뒤 다른 모델 검토 → 지적 반영으로 같은 일을 두 번 하던 단계를 없앰. 고칠 점은 실행 전에 합의)
                 doer = executor
                 d_label = models[doer][0]
