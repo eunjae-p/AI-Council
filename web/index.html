@@ -235,7 +235,10 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 .media{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px} .media img{height:110px;max-width:220px;object-fit:cover;border-radius:8px;border:1px solid var(--line2);cursor:zoom-in;background:#000}
 .media.frames img{height:64px;max-width:114px} .media .t{font-size:10.5px;color:var(--dim);text-align:center}
 .chip2{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;background:var(--chip-bg);border:1px solid var(--line2);border-radius:8px;padding:3px 6px 3px 9px}
-.chip2 .x{background:none;padding:0 4px;color:var(--muted)} .chip2 .k{color:var(--council);font-size:11px}
+.chip2 .x{background:none;padding:0 4px;color:var(--muted)} .chip2.peek{cursor:zoom-in} .chip2.peek:hover{border-color:var(--council)}
+.modal.lightbox{background:rgba(0,0,0,.82);cursor:zoom-out;display:flex;align-items:center;justify-content:center;padding:24px}
+.modal.lightbox img,.modal.lightbox video{max-width:96vw;max-height:92vh;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6);cursor:default}
+.modal pre.peektext{max-height:60vh;overflow:auto;white-space:pre-wrap;font-size:12.5px} .chip2 .k{color:var(--council);font-size:11px}
 .atts{margin-top:8px;display:flex;flex-direction:column;gap:4px} .atts details{font-size:13px} .atts summary{cursor:pointer;color:var(--muted)}
 .atts pre{white-space:pre-wrap;max-height:320px;overflow:auto;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:8px;font:12.5px/1.5 ui-monospace,Consolas,monospace;margin:6px 0 0}
 .write textarea{flex:1;resize:none;min-height:48px;max-height:40vh;padding:12px 14px;line-height:1.55}
@@ -356,7 +359,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.30.3'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.30.4'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -607,7 +610,7 @@ function msgEl(item, index) {
   if (item.gen_images && item.gen_images.length) {  // 🎨 생성된 이미지: 화면 표시 + 저장 위치
     const strip = el('div', 'media gen');
     item.gen_images.forEach((pth, k) => { const u = attUrl(null, pth); if (!u) return;
-      const fig = el('figure', 'genfig'), im = el('img'); im.src = u; im.loading = 'lazy'; im.title = T('크게 보기', 'View larger'); im.onclick = () => window.open(u, '_blank');
+      const fig = el('figure', 'genfig'), im = el('img'); im.src = u; im.loading = 'lazy'; im.title = T('크게 보기', 'View larger'); im.onclick = () => { const big = el('img'); big.src = u; lightbox(big); };
       const cap = el('figcaption'), name = String(pth).split(/[\\/]/).pop();
       const dl = el('a', 'ghost small dlbtn', T('⬇ 다운로드', '⬇ Download')); dl.href = u + '&download=1'; dl.download = name; dl.title = name;
       cap.append(dl); const dim = (item.gen_sizes || [])[k]; if (dim) cap.append(el('span', 'dim', dim));
@@ -628,7 +631,7 @@ function msgEl(item, index) {
         a.append(el('div', '', `${att.kind === 'video' ? '🎬' : '🖼'} ${att.name} · ${fmtSize(att.size || 0)}` + (att.error ? T(' · 분석 준비 실패', ' · could not prepare') : '')));
         const strip = el('div', 'media' + (att.kind === 'video' ? ' frames' : ''));
         (att.images || []).forEach((p, k) => { const u = attUrl(att, p); if (!u) return;
-          const wrap = el('div'); const im = el('img'); im.src = u; im.loading = 'lazy'; im.title = T('크게 보기', 'View larger'); im.onclick = () => window.open(u, '_blank'); wrap.append(im);
+          const wrap = el('div'); const im = el('img'); im.src = u; im.loading = 'lazy'; im.title = T('크게 보기', 'View larger'); im.onclick = () => { const big = el('img'); big.src = u; lightbox(big); }; wrap.append(im);
           if (att.frames && att.frames[k]) wrap.append(el('div', 't', att.frames[k].time.toFixed(1) + 's'));
           strip.append(wrap); });
         a.append(strip);
@@ -642,7 +645,7 @@ function msgEl(item, index) {
         const head = `📦 ${att.name} · ${fmtSize(att.size || 0)}` + (att.error ? T(' · 풀기 실패', ' · could not extract') : T(` · 파일 ${(att.count || 0).toLocaleString()}개`, ` · ${(att.count || 0).toLocaleString()} files`));
         const d = el('details'); d.append(el('summary', '', head), el('pre', '', att.error || att.summary || '')); a.append(d);
         if ((att.images || []).length) { const strip = el('div', 'media');
-          att.images.forEach(p => { const u = attUrl(att, p); if (!u) return; const wrap = el('div'), im = el('img'); im.src = u; im.loading = 'lazy'; im.title = T('크게 보기', 'View larger'); im.onclick = () => window.open(u, '_blank'); wrap.append(im); strip.append(wrap); });
+          att.images.forEach(p => { const u = attUrl(att, p); if (!u) return; const wrap = el('div'), im = el('img'); im.src = u; im.loading = 'lazy'; im.title = T('크게 보기', 'View larger'); im.onclick = () => { const big = el('img'); big.src = u; lightbox(big); }; wrap.append(im); strip.append(wrap); });
           a.append(strip); }
         return;
       }
@@ -1800,6 +1803,7 @@ async function startLogin(k, x, sw) {
 }
 
 // ---------- 첨부 (텍스트·JSON / 이미지·영상) ----------
+const PASTE_ATTACH_CHARS = 4000, PASTE_ATTACH_LINES = 80;  // 이보다 긴 글을 붙여넣으면 첨부 파일로
 const MAX_FILES = 5, MAX_FILE_BYTES = 2 * 1024 * 1024, MAX_IMAGE_BYTES = 20 * 1024 * 1024, MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024, MAX_ZIP_BYTES = 500 * 1024 * 1024;
 const ZIP_EXT = /\.zip$/i;
 const OK_EXT = /\.(json|txt|md|py|ya?ml|csv|tsv|toml|ini|cfg|log|js|ts|html|css|xml|ps1|bat|cmd|sh)$/i;
@@ -1813,12 +1817,30 @@ function renderChips() {
     c.append(el('span', '', (f.kind === 'video' ? '🎬 ' : f.kind === 'image' ? '🖼 ' : f.kind === 'zip' ? '📦 ' : '📎 ') + f.name),
       el('span', 'k', f.uploading ? T(`업로드 ${f.progress || 0}%`, `uploading ${f.progress || 0}%`) : f.failed ? T('실패', 'failed') : fmtSize(f.size)));
     const x = el('button', 'x', '×'); x.title = T('첨부 취소', 'Remove attachment');
-    x.onclick = () => { if (f.xhr) f.xhr.abort(); S.files.splice(i, 1); renderChips(); };
+    x.onclick = e => { e.stopPropagation(); if (f.xhr) f.xhr.abort(); S.files.splice(i, 1); renderChips(); };
+    // 🔍 눌러서 무엇을 첨부했는지 보기: 이미지·영상은 크게, 글은 내용 (붙여넣은 긴 글은 입력창으로 되돌리기)
+    if (f.thumb || f.preview || f.kind === 'text') { c.classList.add('peek'); c.title = T('눌러서 크게 보기', 'Click to view'); c.onclick = () => peekFile(f); }
     c.append(x); box.append(c);
   });
   const media = S.files.some(f => f.kind === 'image' || f.kind === 'video');
   $('#attachNote').hidden = !S.files.length;
   $('#attachNote').textContent = T('첨부 내용은 질문과 함께 OpenAI·Anthropic 서버로 전송됩니다.', 'Attachments are sent to OpenAI/Anthropic servers with your question.') + (media ? T(' 영상은 프레임 이미지로 나눠 분석하며 소리는 분석하지 않습니다.', ' Videos are analyzed as frame images; sound is not analyzed.') : '');
+}
+function lightbox(node) {  // 화면 전체에 크게 보기 (바깥 누르기·Esc 로 닫기)
+  const m = el('div', 'modal lightbox'); m.append(node); m.onclick = e => { if (e.target === m || e.target === node) m.remove(); };
+  document.body.append(m); return m;
+}
+function peekFile(f) {
+  if (f.kind === 'image' && f.thumb) { const im = el('img'); im.src = f.thumb; im.alt = f.name; im.title = f.name; lightbox(im); return; }
+  if (f.kind === 'video' && f.preview) { const v = el('video'); v.src = f.preview; v.controls = true; v.autoplay = true; lightbox(v); return; }
+  if (f.kind === 'text') {
+    const pre = el('pre', 'peektext', f.content.length > 200000 ? f.content.slice(0, 200000) + '\n…' : f.content);
+    const btns = [{ label: T('닫기', 'Close') }];
+    if (f.pasted) btns.unshift({ label: T('입력창에 글로 넣기', 'Put back in the input'), primary: true, onClick: () => {
+      const i = S.files.indexOf(f); if (i >= 0) S.files.splice(i, 1); renderChips();
+      const q = $('#q'), a = q.selectionStart ?? q.value.length; q.value = q.value.slice(0, a) + f.content + q.value.slice(q.selectionEnd ?? a); autoGrow(); saveDraft(S.current, q.value); q.focus(); } });
+    modal(`📎 ${f.name} · ${f.content.length.toLocaleString()}${T('자', ' chars')}`, pre, btns);
+  }
 }
 function uploadMedia(f, file) {
   return new Promise(resolve => {
@@ -1854,7 +1876,7 @@ async function addFiles(list) {
       if (kind === 'video' && S.ffmpeg === false) { modal(T('영상을 분석할 수 없습니다', 'Cannot analyze video'), T(`이 PC에 ffmpeg가 없습니다.\n\nCouncil 폴더의 ${S.setup || 'Setup.cmd'}를 실행해 ffmpeg를 설치한 뒤 Council을 다시 시작하세요.\n(이미지·텍스트 첨부는 지금도 가능합니다. 영상 대신 캡처 이미지를 붙여넣어도 됩니다.)`, `ffmpeg is not installed on this computer.\n\nRun ${S.setup || 'Setup.cmd'} in the Council folder to install it, then restart Council.\n(Images and text work now. You can paste screenshots instead of a video.)`)); continue; }
       if (file.size > (kind === 'image' ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES)) { toast(`${name}: ` + (kind === 'image' ? T('이미지는 20MB 이하만 첨부할 수 있습니다', 'images must be 20MB or smaller') : T('영상은 2GB 이하만 첨부할 수 있습니다', 'videos must be 2GB or smaller')), true); continue; }
       if (!S.current) await newConversation();
-      const f = { name, size:file.size, kind, conv:S.current, thumb: kind === 'image' ? URL.createObjectURL(file) : '' };
+      const f = { name, size:file.size, kind, conv:S.current, thumb: kind === 'image' ? URL.createObjectURL(file) : '', preview: kind === 'video' ? URL.createObjectURL(file) : '' };
       S.files.push(f); renderChips();
       const named = file.name ? file : new File([file], name, { type:file.type });
       uploadMedia(f, named);
@@ -1884,7 +1906,16 @@ $('#fileInput').onchange = e => { addFiles(e.target.files); e.target.value = '';
     const cd = e.clipboardData; if (!cd) return;
     let files = [...(cd.files || [])];
     if (!files.length) files = [...(cd.items || [])].filter(it => it.kind === 'file').map(it => it.getAsFile()).filter(Boolean);
-    if (files.length) { e.preventDefault(); addFiles(files); }
+    if (files.length) { e.preventDefault(); addFiles(files); return; }
+    // 📎 긴 글을 붙여넣으면 Claude·GPT 앱처럼 자동으로 첨부 파일로 (입력창이 길어지지 않게). 칩을 누르면 내용 보기·입력창으로 되돌리기
+    if (e.target !== $('#q')) return;
+    const text = cd.getData('text/plain') || '';
+    if (text.length < PASTE_ATTACH_CHARS && text.split('\n').length < PASTE_ATTACH_LINES) return;
+    if (S.files.length >= MAX_FILES) return;  // 첨부가 꽉 차면 원래대로 글로 붙여넣기
+    e.preventDefault();
+    const n = S.files.filter(f => f.pasted).length + 1, name = T(`붙여넣은 글 ${n}.txt`, `Pasted text ${n}.txt`);
+    S.files.push({ name, size: new Blob([text]).size, kind: 'text', content: text, pasted: true });
+    renderChips(); toast(T('긴 글을 첨부 파일로 넣었습니다 — 칩을 누르면 내용 보기·입력창으로 되돌리기', 'Long text was attached as a file — click the chip to view or put it back'));
   });
 })();
 function attUrl(att, path) {

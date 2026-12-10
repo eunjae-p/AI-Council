@@ -2,7 +2,7 @@
 
 **🇰🇷 한국어** · [🇺🇸 English](#english)
 
-> **현재 버전: V0.30.3** (2026-11-27) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
+> **현재 버전: V0.30.4** (2026-11-27) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
 
 하나의 채팅 화면에서 질문마다 **GPT / Claude / 토론(Discussion)** 을 골라 답을 받는 로컬 멀티모델 채팅 앱입니다.
 각 PC에서 **구독 계정으로 로그인한 Codex CLI(GPT)와 Claude Code CLI(Claude)** 를 사용하며, API 키는 쓰지 않습니다.
@@ -11,11 +11,11 @@
 
 | 버전 | 날짜 | 주요 변경 |
 |---|---|---|
+| [V0.30.4](CHANGELOG.md#v0304-2026-12-10) | 12-10 | 📎 **긴 글 붙여넣기 → 자동 첨부**, 첨부 칩 눌러 크게 보기 |
 | [V0.30.3](CHANGELOG.md#v0303-2026-12-10) | 12-10 | 🏷 모드 이름 **💬 Chat / 🛠 Work** (한국어 화면도) |
 | [V0.30.2](CHANGELOG.md#v0302-2026-12-09) | 12-09 | 💾 **대화 맨 아래에 기록 파일 경로** — 복사·위치 열기 |
 | [V0.30.1](CHANGELOG.md#v0301-2026-12-08) | 12-08 | 🧩 **첨부 PNG·WebP·영상 속 ComfyUI 워크플로우 자동 읽기** (경로 없이) |
 | [V0.30.0](CHANGELOG.md#v0300-2026-12-08) | 12-08 | 🧠 **모델 기본 동작 그대로** — 💰 절약 없앰, 앱처럼 긴 맥락, 이미지 비율·모델 선택은 환경설정·대화로 |
-| [V0.29.8](CHANGELOG.md#v0298-2026-12-07) | 12-07 | ⚙ **기본 기능을 환경설정으로** — 이미지·웹 검색·MCP 기본 켬 (GPT·Claude 앱처럼) |
 
 이전 버전은 [CHANGELOG.md](CHANGELOG.md)에서 볼 수 있습니다.
 
@@ -42,6 +42,7 @@
 | **토론 (Discussion)** ⚠ | 설계 검토·의사결정, 프롬프트·글 작성(초안→검토 자동) | 작성 2번 · 합의 3번 · 쟁점 6번 · 미결 최대 8번 |
 
 - **ComfyUI 워크플로우 JSON 분석** — 노드·색상 등급(MUST/SHOULD)·모델 파일을 코드가 먼저 정리해 정확하게 분석
+- **📎 긴 글 자동 첨부·첨부 미리보기** — 4,000자(또는 80줄)가 넘는 글을 입력창에 붙여넣으면 앱처럼 `붙여넣은 글 1.txt` 첨부 파일로 바뀜. 입력창 위 첨부 칩을 누르면 이미지·영상은 크게, 글은 내용을 보여 주고 붙여넣은 글은 입력창으로 되돌릴 수 있음
 - **💾 대화 기록 위치 표시** — 대화 맨 아래에 이 대화의 원문 기록 파일(`data/conversations/<id>.jsonl`) 경로를 작게 표시. 복사·📁 위치 열기(탐색기에서 그 파일 선택)
 - **🧩 결과물 속 워크플로우 자동 읽기** — ComfyUI 결과 PNG·WebP·영상(Video Combine)을 첨부만 하면 안에 들어 있는 workflow·prompt(노드·연결·값)를 경로 없이 자동으로 읽어 두 모델에 넘기고, `.workflow.json` 으로도 저장. A1111 `parameters` 도 읽음. Ctrl+V 로 붙여 넣은 이미지는 브라우저가 정보를 지워 읽을 수 없으니 파일로 끌어다 놓기
 - **이미지·영상 분석** — 끌어다 놓기·Ctrl+V 붙여넣기, 영상은 프레임 12장으로 분석
@@ -382,7 +383,7 @@ ZIP 안의 `__MACOSX`·`.git`·`node_modules`, 폴더 밖을 가리키는 경로
 
 # 🇺🇸 AI Council (English)
 
-> **Current version: V0.30.3** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
+> **Current version: V0.30.4** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
 
 **Ask GPT, Claude, or both at once — from one local chat window, using the subscriptions you already pay for.**
 
@@ -410,6 +411,7 @@ It drives the official **Codex CLI (GPT)** and **Claude Code CLI (Claude)** sign
 - **🔌 Claude MCP / GPT MCP** — use connected tools such as Blender with either model. Claude: only tools you allow run automatically, others ask first. GPT: all tools registered in Codex are enabled when on.
 - **Collaboration** — Discussion + Work (V0.29.0): agree before changing anything, then run once. Both models first analyze the real files **read-only** (what to change, what not to touch, edge cases, how to verify) → the moderator compares them and only the disputed points are debated → the conclusion is a full **implementation spec** with both models' points → the model you pick (**Run: Claude / Run: GPT**) carries it out **once** and verifies it itself. No post-run review/fix pass (no double work). The steps are collapsed above, and the **🏁 Final result** comes last.
 - **Attachments** — text/JSON, images, video (12 frames via ffmpeg), ZIP (safely extracted: file list, text/code contents, up to 8 images; in work mode the extracted folder can be opened); drag & drop or Ctrl+V. ComfyUI workflow JSON is pre-summarized (nodes, models, color-coded required inputs). **🧩 Embedded workflows are read automatically**: attach a ComfyUI output PNG/WebP/video (Video Combine) and its workflow/prompt metadata (nodes, links, values) is summarized for both models — no path needed — and saved as `.workflow.json` (A1111 `parameters` too). Pasted (Ctrl+V) images lose metadata in the browser, so drag the file instead
+- **📎 Long pastes become attachments; preview attachments** — pasting more than 4,000 characters (or 80 lines) into the input turns it into `Pasted text 1.txt`, like the apps. Click an attachment chip to view the image/video large or read the text (pasted text can be put back into the input)
 - **💾 Chat log location** — a small line at the bottom of each chat shows where it is saved (`data/conversations/<id>.jsonl`), with Copy and 📁 Show in folder
 - **💰 Token saving** — always on: the start of the recent-context window stays fixed so each prompt begins like the previous one and hits the CLIs' prompt cache (cached input counts much cheaper); older discussions keep only the conclusion; the final summary uses a short context; images are re-sent only when the question is about them. Every answer shows 🪙 tokens (new input / cached input / output), with daily totals at the bottom left. **Models run with their CLI defaults** (V0.30.0, Saver removed): account-default model, no effort/reasoning override, and app-like context (about 120k characters of recent messages; older parts are summarized only when it overflows). Pin a model in ⚙ Settings → Advanced.
 - **🔁 Switching with the Claude desktop app** — 📄 prepares `CLAUDE.md` (template, or just appends the handoff rule); 📝 Handoff (on by default) appends request / status / changed files / session ID / result summary to `HANDOFF.md` in the working folder after each Work task (read-only questions are skipped; turn it off for folders a web server publishes); **🖥 Continue in Claude app** opens the session in the desktop app via `claude://resume?session=…` (undocumented link; fallback: `/resume` in the app or the copied `claude --resume <ID>`). Chat-mode answers and discussion conclusions get **🖥 Take to Claude app**: the question, conclusion (plus round-1 excerpts) and earlier context are copied as one document (also saved under `exports/handoff/`) to paste into a new chat in the desktop app. Back in Council, say "read the last entry of HANDOFF.md and continue".
