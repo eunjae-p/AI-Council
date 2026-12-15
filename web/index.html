@@ -156,6 +156,10 @@ a.imglink .inlimg{display:block;max-width:min(520px,100%);max-height:340px;margi
 .settings label.feat{display:flex;gap:10px;align-items:flex-start;font-weight:400;cursor:pointer}
 .settings label.feat input{margin-top:3px}
 .settings label.feat small{display:block;color:var(--muted);font-size:12px;line-height:1.45;margin-top:2px}
+.projbar{display:flex;gap:6px;margin-top:8px} .projbar select{flex:1;min-width:0;background:var(--panel2,transparent);color:inherit;border:1px solid var(--line);border-radius:8px;padding:5px 6px;font-size:13px}
+.item .ft .ptag{font-size:11px;color:var(--muted);margin-right:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+#projBtn.on .lbl{color:var(--council)} #xrefBtn:not(.on){opacity:.6}
+.projform textarea{width:100%;resize:vertical;font:inherit;font-size:13px;background:transparent;color:inherit;border:1px solid var(--line);border-radius:8px;padding:8px}
 .logpath{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:14px 2px 4px;font-size:11px;color:var(--muted);opacity:.75}
 .logpath .lp{font-family:ui-monospace,Consolas,monospace;word-break:break-all;user-select:all}
 .logpath .lpbtn{font-size:11px;padding:1px 7px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
@@ -265,6 +269,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
     <div class="top">
       <button class="primary" id="newBtn" data-en="＋ New chat">＋ 새 대화</button>
       <input id="search" type="search" placeholder="모든 대화 검색…" data-en-placeholder="Search all chats…" autocomplete="off">
+      <div class="projbar"><select id="projSel" title="프로젝트별로 보기" data-en-title="Show chats by project"></select><button class="ghost small" id="projNew" title="새 프로젝트" data-en-title="New project">＋</button><button class="ghost small" id="projEdit" hidden title="프로젝트 설정 (이름·지침·공유 메모)" data-en-title="Project settings (name, instructions, shared notes)">⚙</button></div>
     </div>
     <div class="tabs" id="tabs">
       <button data-scope="all" class="on" data-en="Chats">대화</button>
@@ -282,6 +287,8 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
       <button class="ghost menu" id="menu" aria-label="대화 목록" data-en-aria="Chat list">☰</button>
       <div class="title" id="titleBox"><h2 id="title" title="클릭해서 제목 변경" data-en-title="Click to rename">새 대화</h2><span class="chip" id="count"></span><span class="chip arch" id="archChip" hidden data-en="Archived">보관됨</span></div>
       <div class="acts">
+        <button class="ghost small" id="projBtn" title="이 대화를 프로젝트로 옮기기" data-en-title="Move this chat to a project">📁 <span class="lbl"></span></button>
+        <button class="ghost small" id="xrefBtn" title="다른 대화 참고: 켜면 같은 프로젝트(프로젝트가 없으면 최근 대화)의 진행 상황을 알고, 질문에 다른 대화 이름이 나오면 그 내용을 찾아 참고합니다" data-en-title="Other chats: when on, this chat knows what is going on in its project (or your recent chats) and looks up a chat you mention by name">🔗 <span class="lbl"></span></button>
         <button class="ghost small" id="renameBtn">✎ <span class="lbl" data-en="Rename">제목</span></button>
         <button class="ghost small" id="archiveBtn">⇩ <span class="lbl" data-en="Archive">보관</span></button>
         <button class="ghost small" id="compactBtn" title="지금까지의 대화를 요약으로 압축해 모델에 보내는 맥락을 줄입니다 (원문은 그대로 보관)" data-en-title="Condense the conversation so far into a summary to shrink the context sent to models (originals are kept)">🗜 <span class="lbl" data-en="Compress">압축</span></button>
@@ -359,7 +366,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.30.4'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.31.0'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -1031,6 +1038,10 @@ function renderHeader() {
   $('#title').textContent = m ? (m.title === '새 대화' ? T('새 대화', 'New chat') : m.title) : T('대화 없음', 'No chat');
   $('#count').textContent = m ? T(`메시지 ${m.message_count}`, `${m.message_count} messages`) : '';
   $('#archChip').hidden = !(m && m.archived);
+  $('#projBtn').querySelector('.lbl').textContent = m && m.project && projName(m.project) ? projName(m.project) : T('프로젝트 없음', 'No project');
+  $('#projBtn').classList.toggle('on', !!(m && m.project));
+  const xr = !m || m.cross_ref !== false; $('#xrefBtn').classList.toggle('on', xr);
+  $('#xrefBtn').querySelector('.lbl').textContent = xr ? T('다른 대화 참고', 'Other chats') : T('참고 끔', 'Other chats off');
   $('#archiveBtn').querySelector('.lbl').textContent = m && m.archived ? T('보관 해제', 'Unarchive') : T('보관', 'Archive');
   const n = $('#notices'); n.innerHTML = '';
   if (!m) return;
@@ -1102,6 +1113,8 @@ function renderList() {
   let items = S.list;
   if (S.scope === 'all') items = items.filter(x => !x.archived);
   if (S.scope === 'archived') items = items.filter(x => x.archived);
+  if (S.projFilter === '__none__') items = items.filter(x => !x.project);
+  else if (S.projFilter) items = items.filter(x => x.project === S.projFilter);
   if (!items.length) { box.append(el('div', 'empty-list', S.scope === 'trash' ? T('휴지통이 비어 있습니다.', 'The trash is empty.') : S.scope === 'archived' ? T('보관된 대화가 없습니다.', 'No archived chats.') : T('대화가 없습니다.', 'No chats yet.'))); return; }
   items.forEach(x => {
     const b = el('div', 'item' + (x.id === S.current && S.scope !== 'trash' ? ' on' : ''));
@@ -1109,6 +1122,7 @@ function renderList() {
     hd.append(md, el('span', 't', x.title === '새 대화' ? T('새 대화', 'New chat') : x.title));
     if (S.runs.has(x.id) || x.busy) { const sp = el('span', 'runspin'); sp.title = T('진행 중', 'Working'); hd.append(sp); }
     ft.append(el('span', 's', `${fmt(S.scope === 'trash' ? x.deleted_at : x.updated_at)} · ${T(`메시지 ${x.message_count}`, `${x.message_count} msgs`)}`), mb);
+    if (x.project && !S.projFilter) { const pn = projName(x.project); if (pn) ft.prepend(el('span', 'ptag', '📁 ' + pn)); }
     b.append(hd, ft);
     if (S.scope === 'trash') {
       const row = el('div', 'row'), r = el('button', 'small', T('복구', 'Restore')), p = el('button', 'small danger', T('영구 삭제', 'Delete forever'));
@@ -1194,10 +1208,71 @@ async function openConversation(id, focusIndex) {
     else if (S.liveBusy === id) { S.liveBusy = null; S.liveTok = null; }
   } catch (e) { toast(e.message, true); throw e; }
 }
+// 📁 프로젝트 · 🔗 다른 대화 참고 (V0.31.0)
+S.projects = []; S.projFilter = store.get('councilProjFilter') || '';
+function projName(id) { const p = S.projects.find(x => x.id === id); return p ? p.name : ''; }
+async function loadProjects() {
+  try { S.projects = (await api('/api/projects')).projects || []; } catch { S.projects = []; }
+  if (S.projFilter && S.projFilter !== '__none__' && !S.projects.find(p => p.id === S.projFilter)) S.projFilter = '';
+  renderProjSel();
+}
+function renderProjSel() {
+  const sel = $('#projSel'); sel.replaceChildren();
+  const add = (v, t) => { const o = el('option', '', t); o.value = v; sel.append(o); };
+  add('', T('🗂 모든 대화', '🗂 All chats'));
+  S.projects.forEach(p => add(p.id, '📁 ' + p.name));
+  add('__none__', T('— 프로젝트 없는 대화', '— Chats without a project'));
+  sel.value = S.projFilter; $('#projEdit').hidden = !(S.projFilter && S.projFilter !== '__none__');
+}
+function setProjFilter(v) { S.projFilter = v; try { store.set('councilProjFilter', v); } catch {} renderProjSel(); renderList(); }
+function projectModal(p) {  // p 없으면 새 프로젝트
+  const body = el('div', 'settings projform');
+  const nl = el('label', '', T('이름', 'Name')), ni = el('input'); ni.value = p ? p.name : ''; ni.maxLength = 60; ni.style.width = '100%';
+  const il = el('label', '', T('지침 — 이 프로젝트의 모든 대화에 적용 (예: 답변은 한국어, VQC 는 D:\\VQC 개발본 기준)', 'Instructions — applied to every chat in this project'));
+  const ii = el('textarea'); ii.rows = 5; ii.value = p ? p.instructions || '' : '';
+  const ml = el('label', '', T('공유 메모 — 모든 대화가 참고할 결정·상태·링크', 'Shared notes — decisions, status, links every chat can use'));
+  const mi = el('textarea'); mi.rows = 6; mi.value = p ? p.notes || '' : '';
+  body.append(nl, ni, il, ii, ml, mi, el('div', 'hint', T('같은 프로젝트의 대화끼리는 서로의 진행 상황(최근 질문·결론·작업 폴더)도 자동으로 압니다.', 'Chats in the same project also automatically know each other\'s progress (recent asks, conclusions, working folder).')));
+  const save = async () => { try {
+      const r = p ? await api('/api/projects/update', { id:p.id, name:ni.value, instructions:ii.value, notes:mi.value })
+                  : await api('/api/projects', { name:ni.value });
+      if (!p && (ii.value.trim() || mi.value.trim())) await api('/api/projects/update', { id:r.project.id, instructions:ii.value, notes:mi.value });
+      await loadProjects(); if (!p) setProjFilter(r.project.id); else renderList(); renderHeader(); toast(T('저장했습니다', 'Saved')); m.remove();
+    } catch (e) { toast(e.message, true); } };
+  const btns = [{ label:T('닫기', 'Close') }, { label:T('저장', 'Save'), primary:true, keep:true, onClick: save }];
+  if (p) btns.unshift({ label:T('프로젝트 삭제', 'Delete project'), keep:true, onClick: async () => {
+    if (!confirm(T(`'${p.name}' 프로젝트를 삭제할까요?\n안의 대화는 지워지지 않고 '프로젝트 없음'으로 남습니다.`, `Delete project '${p.name}'?\nIts chats are kept, without a project.`))) return;
+    try { await api('/api/projects/delete', { id:p.id }); m.remove(); await loadProjects(); setProjFilter(''); await loadList(); if (S.current) await openConversation(S.current); toast(T('프로젝트를 삭제했습니다', 'Project deleted')); } catch (e) { toast(e.message, true); } } });
+  const m = modal(p ? T('📁 프로젝트 설정', '📁 Project settings') : T('📁 새 프로젝트', '📁 New project'), body, btns);
+  setTimeout(() => ni.focus());
+}
+async function moveToProject() {
+  if (!S.current) return;
+  const body = el('div', 'settings'), sel = el('select'); sel.style.width = '100%';
+  const add = (v, t) => { const o = el('option', '', t); o.value = v; sel.append(o); };
+  add('', T('— 프로젝트 없음', '— No project')); S.projects.forEach(p => add(p.id, '📁 ' + p.name)); add('__new__', T('＋ 새 프로젝트 만들어서 옮기기…', '＋ Create a new project…'));
+  sel.value = (S.meta && S.meta.project) || '';
+  body.append(el('label', '', T('이 대화를 옮길 프로젝트', 'Move this chat to')), sel);
+  modal(T('📁 프로젝트로 옮기기', '📁 Move to project'), body, [{ label:T('취소', 'Cancel') }, { label:T('옮기기', 'Move'), primary:true, onClick: async () => {
+    try { let pid = sel.value;
+      if (pid === '__new__') { const nm = prompt(T('새 프로젝트 이름', 'New project name')); if (!nm) return; pid = (await api('/api/projects', { name:nm })).project.id; await loadProjects(); }
+      const r = await api('/api/conversation/project', { conversation_id:S.current, project:pid }); S.meta = r.meta; renderHeader(); await loadList();
+      toast(pid ? T('프로젝트로 옮겼습니다: ', 'Moved to: ') + projName(pid) : T('프로젝트에서 뺐습니다', 'Removed from project'));
+    } catch (e) { toast(e.message, true); } } }]);
+}
+$('#projSel').onchange = () => setProjFilter($('#projSel').value);
+$('#projNew').onclick = () => projectModal(null);
+$('#projEdit').onclick = () => { const p = S.projects.find(x => x.id === S.projFilter); if (p) projectModal(p); };
+$('#projBtn').onclick = () => moveToProject();
+$('#xrefBtn').onclick = async () => { if (!S.current) return;
+  try { const on = !(S.meta && S.meta.cross_ref !== false); const r = await api('/api/conversation/crossref', { conversation_id:S.current, on }); S.meta = r.meta; renderHeader();
+    toast(on ? T('🔗 다른 대화 참고를 켰습니다', '🔗 Other chats: on') : T('🔗 이 대화는 다른 대화를 참고하지 않습니다', '🔗 This chat ignores other chats'));
+  } catch (e) { toast(e.message, true); } };
 async function newConversation() {
   // 현재 대화가 비어 있으면 새로 만들지 않고 그대로 사용
-  if (S.current && S.items.length === 0 && S.meta && !S.meta.archived && !S.runs.has(S.current)) { $('#q').focus(); return; }  // 진행 중인 대화는 비어 보여도 새로 만듦
-  const data = await api('/api/conversations', {});
+  const proj = S.projFilter && S.projFilter !== '__none__' ? S.projFilter : '';  // 📁 프로젝트를 보고 있으면 그 프로젝트에 새 대화
+  if (S.current && S.items.length === 0 && S.meta && !S.meta.archived && !S.runs.has(S.current) && (S.meta.project || '') === proj) { $('#q').focus(); return; }  // 진행 중인 대화는 비어 보여도 새로 만듦
+  const data = await api('/api/conversations', { project: proj });
   if (S.scope !== 'all') setScope('all'); else await loadList();
   await openConversation(data.id);
 }
@@ -2071,6 +2146,7 @@ window.addEventListener('hashchange', () => { const id = (location.hash.match(/^
     checkUpdate(false, true);
   }).catch(() => { $('#cli').textContent = T('서버 연결 실패', 'Cannot reach the server'); });
   try {
+    await loadProjects();
     await loadList();
     const want = (location.hash.match(/^#c=([\w-]+)/) || [])[1] || store.get('councilConversation');
     const found = S.list.find(x => x.id === want);

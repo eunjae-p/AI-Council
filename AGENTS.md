@@ -67,6 +67,7 @@
 | `council_core.py` | CLI 호출·타임아웃·중지(CancelToken)·오류 안내, 대화/작업 모드 (내부 read = 토론 계획 단계 읽기 전용) |
 | `council_context.py` | 메시지 단위 맥락 구성, 장기 요약, 토큰 절약(맥락 창 시작 고정 = 프롬프트 캐시, 지난 토론은 결론만) |
 | `council_store.py` | 대화 저장·메타·휴지통·검색·Markdown 내보내기 |
+| `council_projects.py` | 📁 프로젝트(`data/projects.json`: 이름·지침·공유 메모, 대화 메타 `project`) · 🔗 다른 대화 참고: 대화 상태 카드(최근 질문·마지막 결론·작업 폴더, 메시지 추가 때 메타에 누적) → 질문마다 같은 프로젝트(없으면 최근) 대화 현황 + 제목이 언급된 대화 발췌 + "다른 대화" 말이 있으면 기록 검색. 대화별 끄기(`cross_ref`) |
 | `council_attach.py` | 첨부 파일 검사·보관·업로드·프롬프트 구성 |
 | `council_archive.py` | ZIP 첨부: 안전하게 풀기(경로 탈출·링크·암호·용량 폭탄 차단, cp949 한글 이름), 파일 목록·텍스트 내용·이미지 추출 |
 | `council_handoff.py` | 작업 폴더 `HANDOFF.md` 인수인계 기록(작업 모드가 끝나면 덧붙임), `CLAUDE.md` 준비(틀·인수인계 규칙) |

@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import council_projects
 import json
 import os
 import re
@@ -151,6 +152,7 @@ class ConversationStore:
             for key, value in tags.items():
                 if value:
                     meta[key] = _add(meta.get(key), value)
+            council_projects.note_message(meta, item)  # 🔗 대화 상태 카드 (다른 대화에서 참고)
             if role == "user" and meta.get("title_source") != "user" and meta.get("title") in ("", "새 대화", None):
                 meta["title"] = auto_title(content)
                 meta["title_source"] = "auto"
@@ -229,13 +231,15 @@ class ConversationStore:
             return meta
 
     # ---------- 대화 관리 ----------
-    def create(self) -> dict:
+    def create(self, project: str | None = None) -> dict:
         with self.lock:
             conversation_id = str(uuid.uuid4())
             jsonl, _ = self._paths(conversation_id)
             jsonl.touch()
             meta = self._default_meta(conversation_id)
             meta["created_at"] = meta["updated_at"] = now()
+            if project:
+                meta["project"] = project
             self._write_meta(conversation_id, meta)
             return meta
 
@@ -280,6 +284,8 @@ class ConversationStore:
             "continued_from": meta.get("continued_from"),  # 새 대화로 이어간 경우 이전 대화 ID
             "continued_to": meta.get("continued_to"),
             "full_access": bool(meta.get("full_access")),  # 전체 권한 모드 (이 대화에만, 기본 꺼짐)
+            "project": meta.get("project") or None,  # 📁 프로젝트 id
+            "cross_ref": meta.get("cross_ref") is not False,  # 🔗 다른 대화 참고 (기본 켬)
         }
 
     def detail(self, conversation_id: str) -> dict:

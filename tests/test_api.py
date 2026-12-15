@@ -223,7 +223,7 @@ open(os.environ["FAKE_LOG"],"w").close()
 cx = post("/api/conversations")["id"]
 post("/api/chat", {"question":"추가 폴더 GPT 작업","conversation_id":cx,"target":"gpt","mode":"work","workdir":wd,"extra_dirs":ex1+"; "+ex2}, raw=True)
 log = open(os.environ["FAKE_LOG"]).read()
-ok(log.count("'--add-dir'")==2 and "workspace-write" in log, "extra folders: codex --add-dir in work mode (string with ;)")
+ok(sum(l.count("'--add-dir'") for l in log.splitlines() if l.startswith("=====CODEX"))==2 and "workspace-write" in log, "extra folders: codex --add-dir in work mode (string with ;)")
 open(os.environ["FAKE_LOG"],"w").close()
 post("/api/chat", {"question":"대화","conversation_id":cx,"target":"claude","extra_dirs":[ex1]}, raw=True)
 ok("--add-dir" not in open(os.environ["FAKE_LOG"]).read(), "extra folders ignored outside work mode")
@@ -865,6 +865,39 @@ last = get("/api/conversation?id="+cp_)["items"][-1]
 ok(last["content"] and last.get("activity") and last["activity"][-1]["kind"]=="tool", "answer parsed from stream + activity saved")
 ev = post("/api/chat", {"question":"그냥 대화","conversation_id":cp_,"target":"claude"}, raw=True)
 ok(not [e for e in ev if e["type"]=="progress"] and get("/api/conversation?id="+cp_)["items"][-1]["content"], "plain chat stays non-streaming")
+# 📁 프로젝트 · 🔗 다른 대화 참고 (V0.31.0)
+pj = post("/api/projects", {"name":"  VQC   2.0 "})["project"]
+ok(pj["name"]=="VQC 2.0" and get("/api/projects")["projects"][0]["id"]==pj["id"], "create project")
+post("/api/projects/update", {"id":pj["id"], "instructions":"VQC 는 D:\\VQC 개발본 기준으로 답한다", "notes":"결정: Seam Analysis 탭 이름 확정"})
+pa = post("/api/conversations", {"project":pj["id"]})["id"]
+pb = post("/api/conversations", {"project":pj["id"]})["id"]
+po = post("/api/conversations", {"project":"nosuch"})["id"]
+ok(get("/api/conversation?id="+pa)["meta"]["project"]==pj["id"] and get("/api/conversation?id="+po)["meta"]["project"] is None, "new chat joins the chosen project (unknown project ignored)")
+post("/api/chat", {"question":"이음새 분석 슬라이더 비교 기능 계획 세워줘","conversation_id":pa,"target":"claude"}, raw=True)
+post("/api/conversation/rename", {"id":pa, "title":"Seam 슬라이더 계획"})
+open(os.environ["FAKE_LOG"],"w").close()
+post("/api/chat", {"question":"Seam 슬라이더 계획 대화에서 정한 거 이어서 정리해줘","conversation_id":pb,"target":"claude"}, raw=True)
+log = open(os.environ["FAKE_LOG"]).read()
+ok("## Project: VQC 2.0" in log and "D:\\VQC 개발본 기준" in log and "Seam Analysis 탭 이름 확정" in log, "project instructions + shared notes in prompt")
+ok("## Other chats in this project (1)" in log and "이음새 분석 슬라이더 비교 기능" in log, "other chats in the project are listed (recent asks)")
+ok('## Excerpt from the chat "Seam 슬라이더 계획"' in log, "a chat mentioned by title is excerpted")
+_m = get("/api/conversation?id="+pa)["meta"]
+open(os.environ["FAKE_LOG"],"w").close()
+post("/api/chat", {"question":"다른 대화에서 슬라이더 얘기했던 거 뭐였지","conversation_id":po,"target":"claude"}, raw=True)
+log = open(os.environ["FAKE_LOG"]).read()
+ok("## The user's other recent chats in Council" in log and "Search results from the user's other chats" in log and "슬라이더" in log.split("Search results")[1][:2000], "chat outside a project: recent chats + keyword search on 'other chat'")
+ok("## Project:" not in log, "no project section for a chat without a project")
+post("/api/conversation/crossref", {"conversation_id":pb, "on":False})
+open(os.environ["FAKE_LOG"],"w").close()
+post("/api/chat", {"question":"Seam 슬라이더 계획 다시","conversation_id":pb,"target":"claude"}, raw=True)
+log = open(os.environ["FAKE_LOG"]).read()
+ok("## Project: VQC 2.0" in log and "Other chats in this project" not in log and "Excerpt from the chat" not in log and get("/api/conversation?id="+pb)["meta"]["cross_ref"] is False,
+   "cross-ref off: project instructions stay, other chats not shown")
+post("/api/conversation/project", {"conversation_id":po, "project":pj["id"]})
+ok(get("/api/conversation?id="+po)["meta"]["project"]==pj["id"], "move chat into project")
+ok(post("/api/conversation/project", {"conversation_id":po, "project":"zzz"})[0]==400, "move to unknown project refused")
+post("/api/projects/delete", {"id":pj["id"]})
+ok(get("/api/projects")["projects"]==[] and get("/api/conversation?id="+pa)["meta"]["project"] is None, "delete project keeps chats (no project)")
 # 💾 대화 기록 경로: 화면 맨 아래 표시·복사, 탐색기에서 보기
 _d = get("/api/conversation?id="+ct2)
 ok(pathlib.Path(_d["log_path"]).is_file() and _d["log_path"].endswith(ct2+".jsonl") and pathlib.Path(_d["log_path"]).is_absolute(), f"conversation detail has absolute log path {_d['log_path']}")

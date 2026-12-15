@@ -42,6 +42,7 @@ from council_core import (
     run_cli,
 )
 from council_store import ConversationStore
+import council_projects
 import council_debate as debate
 import council_edit
 import council_i18n
@@ -58,7 +59,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.30.4"
+VERSION = "0.31.0"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -71,6 +72,7 @@ WORK_HARD_LIMIT = 3600  # Work 모드: 진행 중이어도 넘지 않는 전체 
 _emit_lock = threading.Lock()  # 토론 모드는 두 모델이 동시에 결과를 보냄
 
 store = ConversationStore()
+projects = council_projects.Projects(store.data_dir)  # 📁 프로젝트 (data/projects.json)
 cli_state = CliState(store.data_dir)
 mcp_store = McpStore(store.data_dir)
 cmd_store = council_commands.CommandStore(store.data_dir)
@@ -430,6 +432,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(mcp_store.state())
             elif parsed.path == "/api/versions":
                 self.send_json(council_versions.check(force=arg("refresh") == "1"))
+            elif parsed.path == "/api/projects":
+                self.send_json({"projects": projects.list()})
             elif parsed.path == "/api/conversations":
                 scope = arg("scope") or "all"
                 if scope not in {"all", "active", "archived", "trash"}:
@@ -480,7 +484,30 @@ class Handler(BaseHTTPRequestHandler):
             body = self.read_json()
             cid = lambda: store.check_id(str(body.get("id") or body.get("conversation_id") or ""))  # noqa: E731
             if path == "/api/conversations":
-                self.send_json({"id": (meta := store.create())["id"], "meta": store._public_meta(meta)})
+                proj = str(body.get("project") or "")
+                proj = proj if projects.get(proj) else None  # 📁 프로젝트를 고른 채 새 대화를 만들면 그 프로젝트에
+                self.send_json({"id": (meta := store.create(proj))["id"], "meta": store._public_meta(meta)})
+            elif path == "/api/projects":  # 📁 새 프로젝트
+                self.send_json({"project": projects.create(body.get("name")), "projects": projects.list()})
+            elif path == "/api/projects/update":
+                ch = {k: body[k] for k in ("name", "instructions", "notes") if k in body}
+                self.send_json({"project": projects.update(str(body.get("id") or ""), **ch), "projects": projects.list()})
+            elif path == "/api/projects/delete":  # 프로젝트만 지움 — 대화는 '프로젝트 없음' 으로 남음
+                pid = str(body.get("id") or "")
+                if not projects.get(pid):
+                    raise ValueError("프로젝트를 찾을 수 없습니다.")
+                for m in store.list("all"):
+                    if m.get("project") == pid:
+                        store.update_meta(m["id"], project=None)
+                projects.delete(pid)
+                self.send_json({"projects": projects.list()})
+            elif path == "/api/conversation/project":  # 대화를 프로젝트로 옮기기 (빈 값 = 프로젝트 없음)
+                pid = str(body.get("project") or "") or None
+                if pid and not projects.get(pid):
+                    raise ValueError("프로젝트를 찾을 수 없습니다.")
+                self.send_json({"meta": store._public_meta(store.update_meta(cid(), project=pid))})
+            elif path == "/api/conversation/crossref":  # 🔗 이 대화에서 다른 대화 참고 켬/끔
+                self.send_json({"meta": store._public_meta(store.update_meta(cid(), cross_ref=bool(body.get("on", True))))})
             elif path == "/api/update/apply":
                 with _busy_lock:
                     if _busy:
@@ -684,7 +711,7 @@ class Handler(BaseHTTPRequestHandler):
                 meta = store.get_meta(old)
                 if result.get("status") == "failed" and not meta.get("summary"):
                     raise RuntimeError("대화를 요약하지 못했습니다. 잠시 후 다시 시도하세요.")
-                new = store.create()
+                new = store.create(meta.get("project") if projects.get(meta.get("project")) else None)  # 같은 프로젝트에
                 title = (meta.get("title") or "새 대화")[:52] + " (이어서)"
                 store.update_meta(new["id"], summary=meta.get("summary", ""), summary_model=meta.get("summary_model", ""),
                                   summary_updated_at=meta.get("summary_updated_at"), summarized_through=0,
@@ -880,6 +907,15 @@ class Handler(BaseHTTPRequestHandler):
         full_access = mode == "work" and bool(store.get_meta(conversation_id).get("full_access"))
         mcp_ask: list[str] = []
         context, info = build_context(store, conversation_id, RECENT_BUDGET_CHARS)
+        # 📁🔗 프로젝트 지침·공유 메모 + 다른 대화 현황·언급된 대화 발췌 (Claude·GPT 앱처럼). 맥락 창 시작(캐시)은 그대로 두고 뒤에 붙인다
+        if not resuming:
+            try:
+                cross = council_projects.cross_context(store, projects, conversation_id, question)
+            except Exception as exc:  # 참고 정보가 실패해도 답변은 계속
+                cross = ""
+                print("cross_context failed:", exc)
+            if cross:
+                context = (context + "\n\n" if context else "") + cross
         attached = []
         previous = store.load_messages(conversation_id)
         if files:
