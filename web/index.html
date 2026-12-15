@@ -366,7 +366,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.31.0'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.31.1'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -2032,7 +2032,13 @@ async function openSettings() {
     .forEach(([k, name, tip]) => { const lb = el('label', 'feat'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!feat[k];
       cb.onchange = () => { feat[k] = cb.checked; }; const tx = el('span'); tx.append(el('b', '', name), el('small', '', tip)); lb.append(cb, tx); fbox.append(lb); });
   const mcpBtn = el('button', 'ghost small', T('🔌 MCP 도구 관리', '🔌 Manage MCP tools')); mcpBtn.onclick = () => openMcpManager();
-  const fRow = el('div', 'row'); fRow.append(mcpBtn);
+  // 🔎 Claude 데스크톱 앱에서도 Council 대화 기록을 찾아보게: 앱 설정(claude_desktop_config.json)에 붙여 넣을 MCP 설정 복사
+  const dkBtn = el('button', 'ghost small', T('🔎 Claude 앱에 Council 기록 연결 (설정 복사)', '🔎 Use Council history in the Claude app (copy config)'));
+  dkBtn.title = T('Claude 데스크톱 앱 → 설정 → 개발자 → 설정 편집 → claude_desktop_config.json 의 mcpServers 에 붙여 넣고 앱을 다시 시작하면, 앱의 채팅에서도 Council 대화 기록을 검색·읽을 수 있습니다 (읽기 전용).', 'Claude desktop app → Settings → Developer → Edit Config → paste into mcpServers of claude_desktop_config.json and restart the app: its chats can then search and read your Council chats (read-only).');
+  dkBtn.onclick = async () => { try { const r = await api('/api/history/desktop-config'); await copyText(r.text, true);
+    modal(T('🔎 Claude 데스크톱 앱 연결 설정 (복사됨)', '🔎 Claude desktop app config (copied)'), el('pre', 'peektext', r.text + '\n\n' + T('Claude 앱 → 설정 → 개발자 → 설정 편집 → claude_desktop_config.json 에서 "mcpServers" 안에 "ai-council" 부분을 넣고 저장 → 앱을 완전히 종료했다 다시 켜세요. 이미 다른 서버가 있으면 그 옆에 쉼표로 이어 붙입니다.', 'Claude app → Settings → Developer → Edit Config → add the "ai-council" entry inside "mcpServers" of claude_desktop_config.json, save, then fully quit and reopen the app.')));
+  } catch (e) { toast(e.message, true); } };
+  const fRow = el('div', 'row'); fRow.append(mcpBtn, dkBtn);
   const op = el('button', 'ghost small', T('📁 폴더 열기', '📁 Open folder')); op.onclick = async () => { try { const r = await api('/api/settings/open', {}); if (!r.opened) { copyText(r.path); toast(T('폴더 경로를 복사했습니다: ', 'Folder path copied: ') + r.path); } } catch (e) { toast(e.message, true); } };
   row.append(def, op); body.append(el('label', '', T('기본 기능', 'Default features')), fbox, fRow, lab, inp, hint, row);
   // 고급 — 모델 고정: 기본은 계정 기본값(각 CLI 가 쓰는 최신 모델·기본 동작 그대로). 특정 버전으로 시험할 때만 바꿈

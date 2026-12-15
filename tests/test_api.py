@@ -200,7 +200,21 @@ c6 = post("/api/conversations")["id"]
 open(os.environ["FAKE_LOG"],"w").close()
 post("/api/chat", {"question":"대화 모드","conversation_id":c6,"target":"claude"}, raw=True)
 log = open(os.environ["FAKE_LOG"]).read()
-ok("'--disallowedTools', '*'" in log and "--system-prompt" in log and "ai-council-chat" in log, "chat mode: no tools, empty cwd")
+ok("'--tools', ''" in log and "'--mcp-config'" in log and "'--strict-mcp-config'" in log and "mcp__council" in log
+   and "--system-prompt" in log and "ai-council-chat" in log and "Council chat history tools" in log, "chat mode: no built-in tools, only the read-only Council history MCP, empty cwd")
+_cfg = json.loads(next((pathlib.Path(w.chat_dir()) if hasattr(w, "chat_dir") else pathlib.Path(__import__("council_core").chat_dir())).glob(f"council_history_{c6}.json")).read_text(encoding="utf-8"))
+ok(_cfg["mcpServers"]["council"]["args"][0].endswith("council_history_mcp.py") and c6 in _cfg["mcpServers"]["council"]["args"], "history MCP config per chat")
+post("/api/conversation/crossref", {"conversation_id":c6, "on":False})
+open(os.environ["FAKE_LOG"],"w").close()
+post("/api/chat", {"question":"대화 모드 참고 끔","conversation_id":c6,"target":"claude"}, raw=True)
+log = open(os.environ["FAKE_LOG"]).read()
+ok("'--disallowedTools', '*'" in log and "--mcp-config" not in log, "cross-ref off: pure chat, no history tools")
+post("/api/conversation/crossref", {"conversation_id":c6, "on":True})
+open(os.environ["FAKE_LOG"],"w").close()
+post("/api/chat", {"question":"GPT 기록 도구","conversation_id":post("/api/conversations")["id"],"target":"gpt"}, raw=True)
+_cl = [l for l in open(os.environ["FAKE_LOG"]).read().splitlines() if l.startswith("=====CODEX")]
+ok(_cl and "mcp_servers.council.command=" in _cl[-1] and "default_tools_approval_mode='approve'" in _cl[-1] and _cl[-1].index("mcp_servers.council") < _cl[-1].index("'exec'"),
+   "codex gets the history MCP server via -c before exec")
 r = post("/api/chat", {"question":"작업","conversation_id":c6,"target":"claude","mode":"work"}); ok(r[0]==400, "work mode requires folder")
 r = post("/api/chat", {"question":"작업","conversation_id":c6,"target":"claude","mode":"work","workdir":"/nope/x"}); ok(r[0]==400, "work mode bad folder")
 wd = _tf.mkdtemp(dir=str(tmp)); open(os.environ["FAKE_LOG"],"w").close()
@@ -463,7 +477,7 @@ c13 = post("/api/conversations")["id"]
 open(os.environ["FAKE_LOG"],"w").close()
 post("/api/chat", {"question":"최신 정보 확인","conversation_id":c13,"target":"both","web":True}, raw=True)
 log = open(os.environ["FAKE_LOG"]).read()
-ok("=====CODEX ['--search', 'exec'" in log and "'--tools', 'WebSearch,WebFetch'" in log and "'--allowedTools', 'WebSearch,WebFetch'" in log, "web search flags passed")
+ok("=====CODEX ['--search', '-c'" in log and "'--tools', 'WebSearch,WebFetch'" in log and "'--allowedTools', 'WebSearch,WebFetch,mcp__council'" in log, "web search flags passed")
 its = get("/api/conversation?id="+c13)["items"]
 ok(its[0].get("web") is True and all(i.get("web") for i in its if i.get("round")), "web flag recorded")
 ok("## Web search" in log, "web note in prompt")
@@ -471,7 +485,7 @@ os.environ["FAKE_NO_SEARCH"]="1"; ev = post("/api/chat", {"question":"구버전 
 types=[e["type"] for e in ev]; ok("warning" in types and types.count("answer")==1 and not get("/api/conversation?id="+c13)["items"][-1].get("web"), f"old codex falls back without search {types}")
 open(os.environ["FAKE_LOG"],"w").close()
 post("/api/chat", {"question":"단독","conversation_id":c13,"target":"claude"}, raw=True)
-ok("'--disallowedTools', '*'" in open(os.environ["FAKE_LOG"]).read(), "web off for single chat by default")
+_l = open(os.environ["FAKE_LOG"]).read(); ok("WebSearch" not in _l and "'--tools', ''" in _l, "web off for single chat by default")
 ok(post("/api/debate", {"question":"x"})[0]==410, "legacy debate api retired")
 r = post("/api/debate/open", {"dir":"debates/../../etc"}); ok(r[0]==400, "debate open rejects outside path")
 dd = next(i for i in get("/api/conversation?id="+c1)["items"] if i.get("debate_dir"))["debate_dir"]
@@ -499,7 +513,7 @@ ok(get("/api/mcp")["allowed"]==[], "allow once is not saved")
 ok(post("/api/mcp/allow", {"tool":"mcp__claude_ai_Higgsfield__balance","allowed":True})["allowed"]==["mcp__claude_ai_Higgsfield__balance"], "always allow saved")
 open(os.environ["FAKE_LOG"],"w").close()
 post("/api/chat", {"question":"잔액?","conversation_id":c14,"target":"claude","mcp":True}, raw=True)
-ok("'--allowedTools', 'mcp__claude_ai_Higgsfield__balance'" in open(os.environ["FAKE_LOG"]).read(), "always-allowed tool passed")
+ok("'--allowedTools', 'mcp__claude_ai_Higgsfield__balance,mcp__council'" in open(os.environ["FAKE_LOG"]).read(), "always-allowed tool passed")
 ok(post("/api/mcp/allow", {"tool":"Bash","allowed":True})[0]==400, "only mcp tools can be allowed")
 post("/api/mcp/allow", {"tool":"mcp__claude_ai_Higgsfield__balance","allowed":False}); ok(get("/api/mcp")["allowed"]==[], "allow revoked")
 # Codex MCP: config.toml 에 직접 적힌 서버만 끈다 (설정 밖 서버를 끄면 'invalid transport' 로 시작 실패하던 문제)
@@ -509,7 +523,7 @@ import council_core as _cc; _cc._codex_mcp_cache[:] = [0.0, []]
 open(os.environ["FAKE_LOG"],"w").close()
 post("/api/chat", {"question":"gpt mcp","conversation_id":c14,"target":"gpt","mcp":True}, raw=True)
 lg = open(os.environ["FAKE_LOG"]).read()
-ok("'-c', 'mcp_servers.higgs.enabled=false', 'exec'" in lg and "plugin_srv" not in lg and "bad name" not in lg, f"only config.toml servers disabled {lg[:300]}")
+ok("'-c', 'mcp_servers.higgs.enabled=false', '-c', \"mcp_servers.council.command=" in lg and "plugin_srv" not in lg and "bad name" not in lg, f"only config.toml servers disabled {lg[:300]}")
 open(os.environ["FAKE_LOG"],"w").close()
 post("/api/chat", {"question":"gpt mcp on","conversation_id":c14,"target":"gpt","mcp_gpt":True}, raw=True)
 lg = open(os.environ["FAKE_LOG"]).read()
@@ -898,6 +912,24 @@ ok(get("/api/conversation?id="+po)["meta"]["project"]==pj["id"], "move chat into
 ok(post("/api/conversation/project", {"conversation_id":po, "project":"zzz"})[0]==400, "move to unknown project refused")
 post("/api/projects/delete", {"id":pj["id"]})
 ok(get("/api/projects")["projects"]==[] and get("/api/conversation?id="+pa)["meta"]["project"] is None, "delete project keeps chats (no project)")
+# 🔎 Council 대화 기록 MCP 서버 (stdio JSON-RPC, 읽기 전용)
+_msgs = [{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}, {"jsonrpc":"2.0","method":"notifications/initialized"},
+         {"jsonrpc":"2.0","id":2,"method":"tools/list"},
+         {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search_chats","arguments":{"query":"슬라이더"}}},
+         {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_chat","arguments":{"chat_id":pa}}},
+         {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"list_chats","arguments":{"project":"none"}}},
+         {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"read_chat","arguments":{"chat_id":"../../etc"}}},
+         {"jsonrpc":"2.0","id":7,"method":"nope"}]
+_before = {f.name: f.stat().st_mtime for f in (w.store.data_dir/"conversations").glob("*.meta.json")}
+_p = _sp.run([sys.executable, str(ROOT/"council_history_mcp.py"), "--data", str(w.store.data_dir), "--current", pb], input="\n".join(json.dumps(m, ensure_ascii=False) for m in _msgs)+"\n",
+             capture_output=True, text=True, encoding="utf-8", timeout=60)
+_r = {x["id"]: x for x in map(json.loads, _p.stdout.splitlines())}
+ok(_r[1]["result"]["capabilities"]=={"tools":{}} and [t["name"] for t in _r[2]["result"]["tools"]]==["list_projects","list_chats","search_chats","read_chat"], "history MCP: initialize + tools/list")
+ok("Seam 슬라이더 계획" in _r[3]["result"]["content"][0]["text"] and "슬라이더" in _r[4]["result"]["content"][0]["text"] and "#0 [user" in _r[4]["result"]["content"][0]["text"], "history MCP: search + read")
+ok(_r[6]["result"]["isError"] and "error" in _r[7] and len(_r)==7, "history MCP: bad id is a tool error, unknown method an RPC error, notifications get no reply")
+ok(_before == {f.name: f.stat().st_mtime for f in (w.store.data_dir/"conversations").glob("*.meta.json")}, "history MCP never writes meta files")
+_dk = get("/api/history/desktop-config")
+ok(_dk["config"]["mcpServers"]["ai-council"]["args"][0].endswith("council_history_mcp.py") and "--current" not in _dk["config"]["mcpServers"]["ai-council"]["args"], "Claude desktop app config for history MCP")
 # 💾 대화 기록 경로: 화면 맨 아래 표시·복사, 탐색기에서 보기
 _d = get("/api/conversation?id="+ct2)
 ok(pathlib.Path(_d["log_path"]).is_file() and _d["log_path"].endswith(ct2+".jsonl") and pathlib.Path(_d["log_path"]).is_absolute(), f"conversation detail has absolute log path {_d['log_path']}")

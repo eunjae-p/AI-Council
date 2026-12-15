@@ -43,6 +43,7 @@ from council_core import (
 )
 from council_store import ConversationStore
 import council_projects
+import council_core as _core
 import council_debate as debate
 import council_edit
 import council_i18n
@@ -59,7 +60,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.31.0"
+VERSION = "0.31.1"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -434,6 +435,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(council_versions.check(force=arg("refresh") == "1"))
             elif parsed.path == "/api/projects":
                 self.send_json({"projects": projects.list()})
+            elif parsed.path == "/api/history/desktop-config":  # 🔎 Claude 데스크톱 앱에 Council 기록 도구 연결용 설정
+                cfg = {"mcpServers": {"ai-council": {"command": _core._history_python(),
+                                                      "args": _core._history_args({"data_dir": str(store.data_dir.resolve())})}}}
+                self.send_json({"config": cfg, "text": json.dumps(cfg, ensure_ascii=False, indent=2)})
             elif parsed.path == "/api/conversations":
                 scope = arg("scope") or "all"
                 if scope not in {"all", "active", "archived", "trash"}:
@@ -916,6 +921,10 @@ class Handler(BaseHTTPRequestHandler):
                 print("cross_context failed:", exc)
             if cross:
                 context = (context + "\n\n" if context else "") + cross
+        # 🔎 모델이 직접 다른 대화를 찾아 읽는 도구 (읽기 전용 MCP, V0.31.1). 🔗 다른 대화 참고를 끈 대화에는 주지 않음
+        _cm = store.get_meta(conversation_id)
+        history_mcp = None if _cm.get("cross_ref") is False else {
+            "data_dir": str(store.data_dir.resolve()), "current": conversation_id, "project": _cm.get("project") or ""}
         attached = []
         previous = store.load_messages(conversation_id)
         if files:
@@ -1034,6 +1043,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.emit("progress", model=label, item=entry)
 
             run_info: dict = {"on_progress": on_progress}
+            if history_mcp:
+                run_info["history_mcp"] = history_mcp
             # 전체 권한은 Claude 의 작업 실행에만 (토론의 계획·검토 = read, 대화·이미지 모드, GPT 는 그대로)
             fa = full_access and which == "claude" and (call_mode or mode) == "work"
             if (call_mode or mode) in ("work", "edit"):

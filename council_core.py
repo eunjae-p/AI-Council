@@ -383,6 +383,60 @@ CHAT_WEB_SYSTEM_PROMPT = (
     "clearly mark anything you could not verify. Do not read or modify local files."
 )
 WEB_TOOLS = "WebSearch,WebFetch"
+HISTORY_SERVER = "council"
+HISTORY_RULE = (
+    "\n\n## Council chat history tools\n"
+    "You have read-only tools from the `council` MCP server: list_projects, list_chats, search_chats, read_chat. They search "
+    "and read the user's other chats in this Council app (GPT, Claude and the user's past messages). Use them when the "
+    "question depends on earlier work in other chats or on details not in this conversation (e.g. \"what did we decide in the "
+    "VQC chat\", \"the value from last week\"). Search with short distinctive words, then read the best chat around the hit. "
+    "Do not call them for questions this conversation already answers. Say which chat you used.\n"
+)
+
+
+def _history_python() -> str:
+    """MCP 서버를 실행할 Python — Windows 는 창 없는 pythonw 대신 python.exe (stdio 를 쓰므로 어느 쪽이든 동작)."""
+    exe = Path(sys.executable)
+    if os.name == "nt" and exe.name.lower() == "pythonw.exe" and exe.with_name("python.exe").is_file():
+        return str(exe.with_name("python.exe"))
+    return str(exe)
+
+
+def _history_args(hist: dict) -> list[str]:
+    args = [str(Path(__file__).resolve().with_name("council_history_mcp.py")), "--data", str(hist["data_dir"])]
+    if hist.get("current"):
+        args += ["--current", str(hist["current"])]
+    if hist.get("project"):
+        args += ["--project", str(hist["project"])]
+    return args
+
+
+def _history_mcp_config(hist: dict) -> Path:
+    """Claude Code --mcp-config 파일 (대화마다 한 파일 — 동시에 여러 대화가 돌아도 섞이지 않게)."""
+    cfg = {"mcpServers": {HISTORY_SERVER: {"type": "stdio", "command": _history_python(), "args": _history_args(hist)}}}
+    path = chat_dir() / f"council_history_{hist.get('current') or 'all'}.json"
+    path.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+    return path
+
+
+def _toml_str(value: str) -> str:
+    # TOML 리터럴 문자열(작은따옴표): 역슬래시를 그대로 (Windows 경로). 작은따옴표가 들어 있으면 일반 문자열로
+    return "'" + value + "'" if "'" not in value and "\n" not in value else json.dumps(value)
+
+
+def _codex_history(args: list[str], hist: dict | None) -> list[str]:
+    """Codex: -c 로 Council 대화 기록 MCP 서버를 이번 실행에만 붙인다 (config.toml 은 건드리지 않음).
+    도구는 읽기 전용이라 승인 없이 실행 (default_tools_approval_mode)."""
+    if not hist:
+        return args
+    i = args.index("exec") if "exec" in args else len(args)
+    add = ["-c", f"mcp_servers.{HISTORY_SERVER}.command={_toml_str(_history_python())}",
+           "-c", f"mcp_servers.{HISTORY_SERVER}.args=[{', '.join(_toml_str(a) for a in _history_args(hist))}]",
+           "-c", f"mcp_servers.{HISTORY_SERVER}.default_tools_approval_mode='approve'",
+           "-c", f"mcp_servers.{HISTORY_SERVER}.startup_timeout_sec=20"]
+    return args[:i] + add + args[i:]
+
+
 MCP_RULE = (
     "\n\n## Connected tools (MCP)\n"
     "You may use MCP tools connected to the user's account when they help answer the question. Some tools are "
@@ -538,14 +592,15 @@ def _call_model(which, model, prompt, mode, workdir, timeout, info, cancel, imag
     images = [str(p) for p in images or []]
     cwd = workdir if mode in FOLDER_MODES and workdir else chat_dir()
     extra_dirs = [str(d) for d in extra_dirs or []] if mode in FOLDER_MODES and mode != "image" and workdir else []
+    hist = (info or {}).get("history_mcp")  # 🔎 Council 대화 기록 도구 (V0.31.1, 읽기 전용 MCP)
+    if hist:
+        prompt += HISTORY_RULE
     if which == "gpt":
         disabled = [] if codex_mcp else codex_mcp_servers()
         if codex_mcp:
             prompt += MCP_RULE
         name, base = "codex", codex_args(model, web, disabled, write=mode in WRITE_MODES or mode == "image")
-        effort = (info or {}).get("codex_effort")
-        if effort in ("minimal", "low", "medium", "high") and mode == "chat":
-            base = ["-c", f"model_reasoning_effort={effort}"] + base  # 💰 절약 모드: 대화에서만 생각(추론) 강도 낮춤
+        base = _codex_history(base, hist)
         extra: list[str] = []  # read-only 샌드박스는 기본 인수에 포함
         for path in images:  # 이미지는 재시도 때도 빠지지 않도록 기본 인수에 넣는다
             base += ["--image", path]
@@ -570,7 +625,7 @@ def _call_model(which, model, prompt, mode, workdir, timeout, info, cancel, imag
             builtin += WEB_TOOLS.split(",")
         if mode not in FOLDER_MODES and images:
             cwd = image_dir or Path(images[0]).parent  # 이미지 폴더 안에서만 읽기 도구 사용
-        if not builtin and not mcp:
+        if not builtin and not mcp and not hist:
             # 순수 대화: 도구·MCP 모두 없음
             extra = ["--disallowedTools", "*", "--strict-mcp-config", "--system-prompt", CHAT_SYSTEM_PROMPT]
         else:
@@ -580,6 +635,9 @@ def _call_model(which, model, prompt, mode, workdir, timeout, info, cancel, imag
             for d in extra_dirs:  # Work 모드의 추가 폴더 (작업 단계: 읽기·쓰기, 토론 계획·검토: 읽기)
                 extra += ["--add-dir", d]
             approved = (WEB_TOOLS.split(",") if web else []) + [t for t in (mcp_allow or []) if t.startswith("mcp__")]
+            if hist:  # Council 대화 기록 도구: 읽기 전용이라 묻지 않고 실행
+                extra += ["--mcp-config", str(_history_mcp_config(hist))]
+                approved.append("mcp__" + HISTORY_SERVER)
             if mode in WRITE_MODES:
                 approved += command_rules(cmd_allow or [])
             if approved:
@@ -592,8 +650,8 @@ def _call_model(which, model, prompt, mode, workdir, timeout, info, cancel, imag
                     extra += ["--settings", str(_full_access_settings(settings_dir or chat_dir(), mcp_ask))]
             elif mode in WRITE_MODES:
                 extra += ["--permission-mode", "acceptEdits"]  # 작업 폴더 안 파일 편집만 자동 승인 (명령은 위 허용 목록만)
-            if not mcp:
-                extra += ["--strict-mcp-config", "--disallowedTools", "mcp__*"]
+            if not mcp:  # 계정의 MCP 는 끔 (Council 대화 기록 도구만 --mcp-config 로 남음)
+                extra += ["--strict-mcp-config"] + ([] if hist else ["--disallowedTools", "mcp__*"])
             if mode not in FOLDER_MODES:
                 if images:
                     system = CHAT_IMAGE_SYSTEM_PROMPT + (" You may also search the web." if web else "")
@@ -604,8 +662,11 @@ def _call_model(which, model, prompt, mode, workdir, timeout, info, cancel, imag
                                                         "You have no file access in this mode.")
                 if mcp:
                     system += " You may use the MCP tools connected to the user's account, following the rules in the prompt."
+                if hist:
+                    system += " You can look up the user's other Council chats with the council tools when the question needs them."
                 extra += ["--system-prompt", system]
-    if name == "claude" and info is not None and info.get("on_progress") and extra[:2] != ["--disallowedTools", "*"]:
+    if name == "claude" and info is not None and info.get("on_progress") and extra[:2] != ["--disallowedTools", "*"] and (builtin or mcp):
+        # (Council 기록 도구만 있는 대화는 스트리밍하지 않음 — 답변마다 '작업 기록'이 붙지 않게)
         # 도구를 쓰는 실행: 한 줄씩 받아 어떤 도구·명령을 쓰는지 바로 보여 준다
         base = claude_args(model, stream=True, persist=mode in WRITE_MODES)
         if mode in WRITE_MODES:
@@ -626,11 +687,12 @@ def _call_model(which, model, prompt, mode, workdir, timeout, info, cancel, imag
             if info is not None and info.get("permission_stop"):
                 raise  # 승인 대기로 멈춘 것 → 다시 시도하지 않음
             blob = f"{exc.stderr}\n{exc.stdout}"
-            if name == "codex" and disabled and "config.toml" in blob:
-                # MCP 끄기 설정이 Codex 설정과 맞지 않으면 끄기 없이 한 번 더 시도
+            if name == "codex" and (disabled or hist) and ("config.toml" in blob or "configuration field" in blob):
+                # MCP 끄기·Council 기록 도구 설정이 이 Codex 와 맞지 않으면, 그 설정 없이 한 번 더 시도
                 base = codex_args(model, web, write=mode in WRITE_MODES or mode == "image") + [x for path in images for x in ("--image", path)]
                 if info is not None:
-                    info["codex_mcp_not_disabled"] = True
+                    info["codex_mcp_not_disabled"] = bool(disabled)
+                    info["history_dropped"] = bool(hist)
                 out = run_cli(name, base + extra, prompt, timeout, cwd, info, cancel)
             elif extra and any(k in blob.lower() for k in _UNKNOWN_FLAG):
                 # 설치된 CLI 버전이 옵션을 모르면 기본 인수로 한 번만 다시 시도
