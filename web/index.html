@@ -332,6 +332,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
             <select id="gptModel">
               <option value="account default" data-en="Account default">계정 기본값</option>
               <optgroup label="계정에서 지원될 때만 동작" data-en-label="Works only if your account supports it">
+              <option value="gpt-6.2-sol">GPT-6.2 Sol</option>
               <option value="gpt-6.1-sol">GPT-6.1 Sol</option>
               <option value="gpt-6-sol">GPT-6 Sol</option>
               <option value="gpt-6-luna">GPT-6 Luna</option>
@@ -350,6 +351,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
               <optgroup label="버전 고정" data-en-label="Pinned version">
                 <option value="claude-opus-5-5">Claude Opus 5.5</option>
                 <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+                <option value="claude-fable-5-2">Claude Fable 5.2</option>
                 <option value="claude-fable-5-1">Claude Fable 5.1</option>
                 <option value="claude-haiku-4-5-20251001">Claude Haiku 4.5</option>
               </optgroup>
@@ -374,7 +376,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.31.2'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.31.3'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침

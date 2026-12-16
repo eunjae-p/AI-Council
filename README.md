@@ -2,7 +2,7 @@
 
 **🇰🇷 한국어** · [🇺🇸 English](#english)
 
-> **현재 버전: V0.31.2** (2026-11-27) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
+> **현재 버전: V0.31.3** (2026-11-27) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
 
 하나의 채팅 화면에서 질문마다 **GPT / Claude / 토론(Discussion)** 을 골라 답을 받는 로컬 멀티모델 채팅 앱입니다.
 각 PC에서 **구독 계정으로 로그인한 Codex CLI(GPT)와 Claude Code CLI(Claude)** 를 사용하며, API 키는 쓰지 않습니다.
@@ -11,11 +11,11 @@
 
 | 버전 | 날짜 | 주요 변경 |
 |---|---|---|
+| [V0.31.3](CHANGELOG.md#v0313-2026-12-16) | 12-16 | 모델 고정 목록에 Claude Fable 5.2 · GPT-6.2 Sol 추가 |
 | [V0.31.2](CHANGELOG.md#v0312-2026-12-16) | 12-16 | 🗂 **대화 목록을 프로젝트별로 묶어 보기** · ↕ 끌어서 순서 바꾸기·프로젝트 옮기기 |
 | [V0.31.1](CHANGELOG.md#v0311-2026-12-15) | 12-15 | 🔎 **모델이 직접 다른 대화 검색·읽기** (Council 기록 MCP, 읽기 전용) · Claude 데스크톱 앱 연결 |
 | [V0.31.0](CHANGELOG.md#v0310-2026-12-15) | 12-15 | 📁 **프로젝트**(지침·공유 메모) · 🔗 **다른 대화 참고** — 대화끼리 서로의 진행 상황을 앎 |
 | [V0.30.4](CHANGELOG.md#v0304-2026-12-10) | 12-10 | 📎 **긴 글 붙여넣기 → 자동 첨부**, 첨부 칩 눌러 크게 보기 |
-| [V0.30.3](CHANGELOG.md#v0303-2026-12-10) | 12-10 | 🏷 모드 이름 **💬 Chat / 🛠 Work** (한국어 화면도) |
 
 이전 버전은 [CHANGELOG.md](CHANGELOG.md)에서 볼 수 있습니다.
 
@@ -391,7 +391,7 @@ ZIP 안의 `__MACOSX`·`.git`·`node_modules`, 폴더 밖을 가리키는 경로
 
 # 🇺🇸 AI Council (English)
 
-> **Current version: V0.31.2** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
+> **Current version: V0.31.3** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
 
 **Ask GPT, Claude, or both at once — from one local chat window, using the subscriptions you already pay for.**
 
