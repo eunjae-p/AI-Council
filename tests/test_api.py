@@ -728,6 +728,7 @@ types = [e["type"] for e in ev]; warn = " ".join(e.get("text","") for e in ev if
 ans = next((e for e in ev if e["type"]=="answer"), {})
 ok("answer" in types and "error" not in types and "gpt-6-luna" in warn and "19:28" in warn, f"usage limit → fallback model answered ({warn[:80]})")
 ok(w._gpt_limit.get("model")=="account default" and w._gpt_limit.get("until",0) > __import__("time").time(), "usage limit remembered until reset")
+ok(w.settings.gpt_fallback()[0] in ("gpt-reserve","gpt-6-luna"), "default fallback starts with Luna Reserve")
 calls = []
 ans2, used2, frm2 = w.gpt_with_fallback(lambda m: calls.append(m) or "ok", "account default", ["gpt-6-luna"], lambda m: None)
 ok(calls==["gpt-6-luna"] and used2=="gpt-6-luna" and frm2=="account default", "while limited, the fallback is used first")

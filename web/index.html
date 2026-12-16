@@ -376,7 +376,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.31.4'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.31.5'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -2140,7 +2140,7 @@ async function openSettings() {
   // GPT 사용 한도에 닿으면 공식 Codex 앱처럼 예비 모델로 자동 전환 (쉼표로 순서, 비우면 끔)
   const fbLab = el('label', '', T('🔁 GPT 한도 도달 시 예비 모델 (쉼표로 순서)', '🔁 GPT fallback models at usage limit (comma-separated, in order)'));
   const fbInp = el('input'); fbInp.id = 'setGptFallback'; fbInp.spellcheck = false; fbInp.style.width = '100%';
-  fbInp.value = (st.gpt_fallback || []).join(', '); fbInp.placeholder = 'gpt-6-luna';
+  fbInp.value = (st.gpt_fallback || []).join(', '); fbInp.placeholder = 'gpt-reserve, gpt-6-luna';
   const fbHint = el('div', 'hint', T('공식 Codex 앱처럼, 사용 한도에 도달하면 이 모델로 자동 전환해 다시 답합니다. 원래 모델은 한도가 풀리는 시각 이후 다시 씁니다. 비우면 자동 전환하지 않습니다.',
     'Like the official Codex app: when the usage limit is hit, Council retries with these models. The original model is used again after the limit resets. Leave empty to turn this off.'));
   adv.append(fbLab, fbInp, fbHint);

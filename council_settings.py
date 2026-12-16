@@ -56,7 +56,7 @@ class Settings:
             data["window_mode"] = "browser" if value == "browser" else "app"
             self._save(data)
 
-    GPT_FALLBACK_DEFAULT = ["gpt-6-luna"]
+    GPT_FALLBACK_DEFAULT = ["gpt-reserve", "gpt-6-luna"]  # gpt-reserve = Codex 앱의 Luna Reserve (한도 뒤 따로 주는 사용량)
 
     def gpt_fallback(self) -> list[str]:
         """🔁 GPT 사용 한도에 닿았을 때 차례로 바꿔 쓸 예비 모델 (Codex 앱처럼 자동 전환). 빈 목록 = 끔."""
