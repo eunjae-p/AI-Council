@@ -183,6 +183,9 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 @keyframes spin{to{transform:rotate(360deg)}}
 .inline-err{border:1px solid var(--err-line);background:var(--err-bg);color:var(--err-text);border-radius:12px;padding:10px 14px;white-space:pre-wrap;font-size:13.5px}
 .inline-warn{border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn-text);border-radius:12px;padding:10px 14px;white-space:pre-wrap;font-size:13.5px}
+.queuebox { margin:8px 0 4px; padding:8px 10px; border:1px dashed var(--line, #444); border-radius:10px; font-size:13px; opacity:.9 }
+.queuebox .qhead { font-weight:600; margin-bottom:4px } .queuebox .qitem { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:2px 0 }
+.queuebox .qitem span { white-space:pre-wrap; overflow-wrap:anywhere }
 
 /* composer */
 .composer{border-top:1px solid var(--line);padding:12px 18px 14px;background:var(--composer)}
@@ -376,7 +379,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.31.7'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.31.8'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -563,6 +566,7 @@ function msgEl(item, index) {
   const head = el('div', 'head');
   if (item._final) head.append(el('span', 'badge final', item._final === 'work' ? T('🏁 최종 결과', '🏁 Final result') : T('🏁 최종 결론', '🏁 Final conclusion')));
   head.append(el('span', 'who', (LABEL[w] || w) + (item.round ? ' · ' + roundName(item) : '')));
+  if (item.interject) head.append(el('span', 'badge', T('↪ 진행 중에 전달', '↪ Sent while working')));
   if (item.web) head.append(el('span', 'badge web', T('🌐 웹 검색', '🌐 Web search')));
   if (item.mcp) head.append(el('span', 'badge web', '🔌 MCP'));
   if (item.full_access) head.append(el('span', 'badge danger', T('⚠ 전체 권한', '⚠ Full access')));
@@ -1303,6 +1307,7 @@ async function openConversation(id, focusIndex) {
     if (location.hash !== '#c=' + id) history.replaceState(null, '', '#c=' + id);
     renderHeader(); renderThread(); renderList(); $('#app').classList.remove('nav');
     { const run = S.runs.get(id); if (run && run.pend) $('#msgs').append(run.pend); refreshRunUI(); }  // 💬 진행 중인 대화로 돌아오면 진행 표시를 다시 붙임
+    renderQueue(); if (!S.runs.has(id) && !data.busy && loadQueue(id).length) drainQueue(id);  // ⏳ 대기열: 끝났으면 보냄
     $('#ctxInfo').textContent = '';
     if (focusIndex != null) {
       const t = document.querySelector(`[data-index="${focusIndex}"]`);
@@ -1686,7 +1691,11 @@ $('#modelToggle').onclick = () => { const m = $('#models'); m.classList.toggle('
 // ---------- 보내기 ----------
 function refreshRunUI(text) {  // 보내기 버튼·상태 줄 = 지금 보고 있는 대화 기준
   const run = S.runs.get(S.current), on = !!run, b = $('#send'); b.disabled = false; b.classList.toggle('stop', on);
-  b.textContent = on ? T('■ 중지', '■ Stop') : T('보내기', 'Send'); b.title = on ? T('답변 생성 중지 (Esc)', 'Stop generating (Esc)') : '';
+  const typed = on && $('#q').value.trim(), steer = typed && run.target === 'claude';
+  b.classList.toggle('stop', on && !typed);
+  b.textContent = !on ? T('보내기', 'Send') : steer ? T('↪ 끼어들기', '↪ Send now') : typed ? T('⏳ 대기열', '⏳ Queue') : T('■ 중지', '■ Stop');
+  b.title = !on ? '' : steer ? T('진행 중인 Claude 작업에 바로 전달합니다 (다음 단계에서 반영). 중지는 입력창을 비우거나 Esc', 'Sends to the running Claude task now (applied at its next step). To stop, clear the input or press Esc')
+    : typed ? T('지금 답이 끝나면 자동으로 보냅니다. 중지는 입력창을 비우거나 Esc', 'Sent automatically when this answer finishes. To stop, clear the input or press Esc') : T('답변 생성 중지 (Esc)', 'Stop generating (Esc)');
   const others = S.runs.size - (on ? 1 : 0);
   $('#spin').hidden = !S.runs.size;
   $('#status').textContent = on ? (run.status || T('진행 중', 'Working')) + (others ? T(` · 다른 대화 ${others}개 진행 중`, ` · ${others} other chat(s) running`) : '')
@@ -1750,6 +1759,7 @@ async function attachLive(id, lv0) {
 
 async function send() {
   const q = $('#q'), question = q.value.trim();
+  if (question && (S.running || (S.liveBusy && S.liveBusy === S.current))) return interject(question);
   if ((!question && !S.files.length) || S.running) return;
   if (S.liveBusy && S.liveBusy === S.current) { toast(T('이 대화는 아직 작업 중입니다. 끝나면 결과가 자동으로 보이니, 그 뒤에 보내 주세요 (적은 글은 그대로 남아 있습니다)', 'This chat is still working. The result will show up automatically — send after that (your text stays here)'), true); return; }
   askNotifyOnce();
@@ -1779,7 +1789,7 @@ async function send() {
   if (S.mode === 'work') { saveDirs(convId); rememberRecentDir($('#workdir').value.trim()); }
   if (!S.items.length) box.innerHTML = '';
   const pend = pendingEl(T('대화 맥락을 준비하는 중', 'Preparing conversation context')); pend.dataset.live = '1'; box.append(pend); scrollBottom();
-  setRun(convId, { pend, status: T('보내는 중', 'Sending') });
+  setRun(convId, { pend, status: T('보내는 중', 'Sending'), target: S.target });
   const draft = question; q.value = ''; autoGrow(); saveDraft(convId, '');
   const allowOnceSent = S.allowOnce || []; S.allowOnce = []; S.skipGitCheck = false;
   const cmdsOnceSent = S.allowCmdsOnce || []; S.allowCmdsOnce = [];
@@ -1808,6 +1818,7 @@ async function send() {
         else if (e.type === 'warning') { if (here()) pend.before(el('div', 'inline-warn', e.text)); }
         else if (e.type === 'stopped') { wasStopped = true; if (here()) pend.before(el('div', 'inline-warn', e.text)); }
         else if (e.type === 'model_error') { if (here()) pend.before(el('div', 'inline-err', `${e.model} ${T('오류', 'error')}\n${e.text}`)); }
+        else if (e.type === 'interject_left') { (e.texts || []).slice().reverse().forEach(t => queueFront(convId, t)); }
         else if (e.type === 'error') { throw new Error(e.text); }
         else if (e.type === 'done') { if (e.errors && Object.keys(e.errors).length) toast(T('일부 모델 호출이 실패했습니다', 'Some model calls failed'), true); refreshStatusInfo(); loadVersions(true); }
       }
@@ -1835,7 +1846,43 @@ async function send() {
   } finally {
     setRun(convId, null, convId === S.current ? endStatus : undefined);
     loadList().catch(() => {});
+    drainQueue(convId);
   }
+}
+// ↪ 진행 중에 보낸 메시지 — Claude 단독: 진행 중인 작업에 바로 전달 (데스크톱 앱처럼, 다음 단계에서 반영)
+// GPT 단독·토론: 대기열에 넣었다가 지금 답이 끝나면 자동으로 보냄 (토론은 두 모델이 같은 정보로 답해야 해서 한쪽에만 끼워 넣지 않음)
+function loadQueue(id) { try { return JSON.parse(store.get('councilQueue_' + id) || '[]'); } catch { return []; } }
+function saveQueue(id, q) { store.set('councilQueue_' + id, JSON.stringify(q)); renderQueue(); }
+function queueFront(id, text) { const q = loadQueue(id); q.unshift(text); saveQueue(id, q); }
+function renderQueue() {
+  let box = $('#queueBox'); const q = S.current ? loadQueue(S.current) : [];
+  if (!q.length) { if (box) box.remove(); return; }
+  if (!box) { box = el('div', 'queuebox'); box.id = 'queueBox'; }
+  box.replaceChildren(el('div', 'qhead', T(`⏳ 지금 답이 끝나면 보낼 메시지 ${q.length}개`, `⏳ ${q.length} message(s) to send when this answer finishes`)));
+  q.forEach((t, i) => { const row = el('div', 'qitem'); row.append(el('span', '', t));
+    const x = el('button', 'ghost small', '✕'); x.title = T('대기열에서 빼고 입력창으로', 'Remove from the queue and put back in the input');
+    x.onclick = () => { const qq = loadQueue(S.current); const [it] = qq.splice(i, 1); saveQueue(S.current, qq); const inp = $('#q'); if (!inp.value) { inp.value = it; autoGrow(); } };
+    row.append(x); box.append(row); });
+  const run = S.runs.get(S.current), anchor = run && run.pend && run.pend.isConnected ? run.pend : null;
+  if (anchor) anchor.after(box); else $('#msgs').append(box);
+}
+async function interject(text) {
+  const convId = S.current, q = $('#q');
+  if (S.files.length) toast(T('첨부 파일은 지금 답이 끝난 뒤 함께 보내 주세요 (글만 먼저 보냅니다)', 'Send attachments after this answer finishes (sending the text only)'), true);
+  let r; try { r = await api('/api/chat/interject', { conversation_id: convId, text }); } catch (e) { return toast(e.message, true); }
+  q.value = ''; autoGrow(); saveDraft(convId, '');
+  if (r.state === 'idle') { q.value = text; autoGrow(); return send(); }
+  if (r.state === 'delivered') {
+    const run = S.runs.get(convId); if (S.current === convId) { const m = msgEl(r.item); if (run && run.pend && run.pend.isConnected) run.pend.before(m); else $('#msgs').append(m); scrollBottom(); }
+    toast(T('↪ 진행 중인 Claude 작업에 전달했습니다 (다음 단계에서 반영)', '↪ Sent to the running Claude task (applied at its next step)'));
+  } else { const qq = loadQueue(convId); qq.push(text); saveQueue(convId, qq);
+    toast(T('⏳ 대기열에 넣었습니다. 지금 답이 끝나면 자동으로 보냅니다', '⏳ Queued. It will be sent automatically when this answer finishes')); }
+}
+function drainQueue(id) {
+  const q = loadQueue(id); if (!q.length || S.runs.has(id)) return;
+  if (S.current !== id) { toast(T('대기 중인 메시지가 있습니다: ', 'Queued messages waiting: ') + convTitle(id) + T(' — 그 대화를 열면 보냅니다', ' — they are sent when you open that chat')); return; }
+  saveQueue(id, []); const inp = $('#q'), keep = inp.value; inp.value = q.join('\n\n'); autoGrow();
+  setTimeout(async () => { await send(); if (keep && !inp.value) { inp.value = keep; autoGrow(); saveDraft(id, keep); } }, 300);
 }
 function convTitle(id) { const x = (S.list || []).find(c => c.id === id); return x ? `'${x.title === '새 대화' ? T('새 대화', 'New chat') : x.title}'` : ''; }
 // 응답 도중 연결이 끊겼을 때: ① Council 서버가 꺼졌는지 ② 작업은 서버에서 계속 중인지 확인해 알려 준다
@@ -1856,7 +1903,7 @@ async function connectionLost(convId) {
     } })();
   return T('연결 끊김 · 작업은 계속 중', 'Disconnected · task still running');
 }
-$('#send').onclick = () => S.running ? stopRun('button') : send();
+$('#send').onclick = () => S.running && !$('#q').value.trim() ? stopRun('button') : send();
 async function stopRun(reason) {
   if (!S.running) return;
   const b = $('#send'); b.disabled = true; b.textContent = T('중지하는 중…', 'Stopping…'); runStatus(S.running, T('중지하는 중…', 'Stopping…')); b.disabled = true;
@@ -1870,7 +1917,7 @@ window.addEventListener('keydown', e => {
   if (S.running) { e.preventDefault(); if (confirm(T('답변 생성을 중지할까요? (Esc)', 'Stop generating? (Esc)'))) stopRun('esc'); }
 });
 const autoGrow = () => { const q = $('#q'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, innerHeight * .4) + 'px'; };
-$('#q').addEventListener('input', () => { autoGrow(); saveDraft(S.current, $('#q').value); });
+$('#q').addEventListener('input', () => { autoGrow(); saveDraft(S.current, $('#q').value); if (S.running) refreshRunUI(); });
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
 
 // ---------- CLI 버전 확인 · 버튼으로 업데이트/로그인 ----------

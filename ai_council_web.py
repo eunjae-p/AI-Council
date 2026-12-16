@@ -60,7 +60,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.31.7"
+VERSION = "0.31.8"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -103,6 +103,8 @@ def open_folder(folder: Path) -> bool:
 _busy: set[str] = set()
 _cli_updating: set[str] = set()  # 업데이트 중인 CLI (그동안 새 질문을 받지 않음)
 _tokens: dict[str, CancelToken] = {}  # 대화 ID → 진행 중인 작업의 중지 토큰
+_inboxes: dict[str, "_core.Inbox"] = {}  # 대화 ID → ↪ 진행 중인 Claude 단독 작업에 끼어들 메시지 통로
+_inbox_ids: dict[str, list] = {}  # 대화 ID → [(저장된 메시지 id, 글)] (전하지 못하면 화면 대기열로 돌림)
 _busy_lock = threading.Lock()
 # 대화 ID → 진행 상황 (단계 문구·최근 활동). 새로고침·다른 창에서 다시 열어도 진행 중인 작업을 이어서 보여 주기 위함
 _live: dict[str, dict] = {}
@@ -753,6 +755,29 @@ class Handler(BaseHTTPRequestHandler):
                 if switch:
                     cli_state.forget_default("gpt" if name == "codex" else "claude")
                 self.send_json(result)
+            elif path == "/api/chat/interject":
+                # ↪ 진행 중에 보낸 메시지: Claude 단독 작업이면 그 작업에 바로 전달 (데스크톱 앱처럼),
+                # GPT·토론은 공식 방식대로 끝난 뒤 보내도록 화면 대기열로 (state: delivered | queue | idle)
+                conversation_id = cid()
+                text = str(body.get("text", "")).strip()
+                if not text:
+                    raise ValueError("질문을 입력하세요.")
+                with _busy_lock:
+                    busy = conversation_id in _busy
+                    inbox = _inboxes.get(conversation_id)
+                if not busy:
+                    self.send_json({"state": "idle"})
+                elif inbox is not None and inbox.open:
+                    item = store.append_message(conversation_id, "user", text, "사용자", interject=True, target="claude")
+                    with _busy_lock:
+                        _inbox_ids.setdefault(conversation_id, []).append((item["id"], text))
+                    if inbox.put(text):
+                        self.send_json({"state": "delivered", "item": item})
+                    else:
+                        store.hide_ids(conversation_id, [item["id"]])
+                        self.send_json({"state": "queue"})
+                else:
+                    self.send_json({"state": "queue"})
             elif path == "/api/chat/stop":
                 with _busy_lock:
                     tok = _tokens.get(cid())
@@ -955,6 +980,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"error": "이 대화는 이미 답변을 생성하는 중입니다."}, 409)
                 return
             _busy.add(conversation_id)
+            if target == "claude":  # ↪ Claude 단독: 진행 중 끼어들기 통로 (맥락 준비 중에 보낸 것도 시작할 때 전달)
+                _inboxes[conversation_id] = _core.Inbox()
+                _inboxes[conversation_id].start()
+                _inbox_ids[conversation_id] = []
             self.cancel = _tokens[conversation_id] = CancelToken()
             self.live = _live[conversation_id] = {"stage": "", "started": time.time(), "log": [], "answers": 0}
         beat = threading.Event()
@@ -971,9 +1000,26 @@ class Handler(BaseHTTPRequestHandler):
                               mcp, allow_once, cmd_once, mcp_gpt, executor)
             except Exception as exc:  # 예상 못 한 오류도 화면에 정확히 보이게
                 self.emit("error", text=f"서버 내부 오류: {type(exc).__name__}: {exc}")
+            finally:
+                inbox = _inboxes.get(conversation_id)
+                if inbox is not None:
+                    left = inbox.close()  # Claude 에게 전하지 못한 끼어들기 → 기록에서 빼고 화면 대기열로 (끝난 뒤 보냄)
+                    if left:
+                        with _busy_lock:
+                            pairs = list(_inbox_ids.get(conversation_id) or [])
+                        ids = []
+                        for text in left:
+                            hit = next((p for p in pairs if p[1] == text and p[0] not in ids), None)
+                            if hit:
+                                ids.append(hit[0])
+                        if ids:
+                            store.hide_ids(conversation_id, ids)
+                        self.emit("interject_left", texts=left)
         finally:
             beat.set()
             with _busy_lock:
+                _inboxes.pop(conversation_id, None)
+                _inbox_ids.pop(conversation_id, None)
                 _busy.discard(conversation_id)
                 _tokens.pop(conversation_id, None)
                 _live.pop(conversation_id, None)
@@ -1135,6 +1181,8 @@ class Handler(BaseHTTPRequestHandler):
                 run_info["history_mcp"] = history_mcp
             # 전체 권한은 Claude 의 작업 실행에만 (토론의 계획·검토 = read, 대화·이미지 모드, GPT 는 그대로)
             fa = full_access and which == "claude" and (call_mode or mode) == "work"
+            if which == "claude" and not discussion and conversation_id in _inboxes:
+                run_info["inbox"] = _inboxes[conversation_id]  # ↪ 진행 중 끼어들기 (Claude 단독만 — 토론은 두 모델이 같은 정보로 답하도록 대기열)
             if (call_mode or mode) in ("work", "edit"):
                 lim = settings.work_limit()  # ⏱ 환경설정: None = 기본(WORK_HARD_LIMIT), 0 = 전체 제한 없음
                 run_info["hard_limit"] = WORK_HARD_LIMIT if lim is None else lim * 60

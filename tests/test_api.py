@@ -771,6 +771,28 @@ ok(pathlib.Path(d["log_path"]).read_text(encoding="utf-8").count("\n")==raw_line
 ok(not any(h["conversation_id"]==ul for h in get("/api/search?q=" + urllib.parse.quote("USAGE_LIMIT 질문2"))["items"]), "deleted question not in search")
 ok(post("/api/conversation/errors/delete", {"conversation_id":ul})["removed"]==0, "nothing left to delete")
 ok("deleteErrors(" in html_ and "/api/conversation/errors/delete" in html_, "UI: delete error buttons")
+# ↪ 진행 중 끼어들기: Claude 단독 = 진행 중인 작업에 바로 전달 (stream-json 입력), 그 밖에는 대기열(queue), 끝났으면 idle
+ij = post("/api/conversations")["id"]
+_ij = {}
+_tij = _th.Thread(target=lambda: _ij.__setitem__("ev", post("/api/chat", {"question":"INTERJECT_WAIT 작업","conversation_id":ij,"target":"claude","mode":"work","workdir":str(cw)}, raw=True)))
+_tij.start()
+for _ in range(100):
+    if ij in w._inboxes: break
+    __import__("time").sleep(0.05)
+r = post("/api/chat/interject", {"conversation_id":ij, "text":"바나나로 바꿔줘"})
+_tij.join(30)
+ans = next((e["item"] for e in _ij.get("ev", []) if e["type"]=="answer"), {})
+ok(r.get("state")=="delivered" and r["item"].get("interject") and "끼어든 메시지 받음" in ans.get("content","") and "바나나로 바꿔줘" in ans.get("content",""), f"interject delivered to the running Claude task ({r.get('state')}, {ans.get('content','')[:60]})")
+cl = [l for l in open(os.environ["FAKE_LOG"], encoding="utf-8").read().split("=====CLAUDE ") if "INTERJECT_WAIT" in l][-1]
+ok("--input-format" in cl and "stream-json" in cl, "Claude run uses stream-json input")
+ok(any(x.get("interject") and x["content"]=="바나나로 바꿔줘" for x in get("/api/conversation?id="+ij)["items"]), "interjected message saved in the chat")
+ok(post("/api/chat/interject", {"conversation_id":ij, "text":"끝난 뒤"})["state"]=="idle" and ij not in w._inboxes, "after the run: idle (send normally)")
+with w._busy_lock: w._busy.add(ij)
+ok(post("/api/chat/interject", {"conversation_id":ij, "text":"GPT 진행 중"})["state"]=="queue", "GPT/discussion runs: queued")
+with w._busy_lock: w._busy.discard(ij)
+lst = [l for l in open(os.environ["FAKE_LOG"], encoding="utf-8").read().split("=====CODEX ")[1:]]
+ok(all("--input-format" not in l.split("\n")[0] for l in lst), "GPT never gets stream-json input")
+ok("interject(" in html_ and "drainQueue(" in html_ and "/api/chat/interject" in html_, "UI: interject + queue")
 # 허용했는데도 Claude Code 가 막은 명령 → 같은 승인 카드 대신 이유 표시 (반복 방지)
 cb = post("/api/conversations")["id"]
 post("/api/chat", {"question":"BLOCK_ALWAYS: cp -r /d/VQC/program /d/VQC/_backup","conversation_id":cb,"target":"claude","mode":"work","workdir":str(cw),

@@ -158,6 +158,14 @@ class ConversationStore:
                 out.append(q)
         return out
 
+    def hide_ids(self, conversation_id: str, ids: list[str]) -> None:
+        """메시지를 화면·검색에서 뺀다 (원문은 그대로, 메타에 숨김 표시)."""
+        with self.lock:
+            meta = self.get_meta(conversation_id)
+            hidden = list(meta.get("hidden") or [])
+            meta["hidden"] = hidden + [i for i in ids if i and i not in hidden]
+            self._write_meta(conversation_id, meta)
+
     def hide_errors(self, conversation_id: str, only: str | None = None) -> int:
         """🗑 오류 기록(과 오류로만 끝난 질문)을 화면에서 지움. 원문은 지우지 않고 메타에 숨김 표시만 추가."""
         with self.lock:

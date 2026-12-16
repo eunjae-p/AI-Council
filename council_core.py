@@ -248,8 +248,70 @@ class CancelToken:
                 self._processes.discard(process)
 
 
+class Inbox:
+    """↪ 진행 중인 Claude 에게 사용자 메시지를 끼워 넣는 통로 (Claude Code --input-format stream-json, 데스크톱 앱처럼).
+    put() 은 지금 실행 중인 Claude 가 받을 수 있을 때만 True. 받지 못하면 False → 화면이 대기열에 넣는다."""
+
+    def __init__(self) -> None:
+        import threading as _th
+        self._lock = _th.Lock()
+        self._event = _th.Event()
+        self._items: list[str] = []
+        self.open = False
+
+    def start(self) -> None:
+        with self._lock:
+            self.open = True
+
+    def put(self, text: str) -> bool:
+        with self._lock:
+            if not self.open:
+                return False
+            self._items.append(text)
+        self._event.set()
+        return True
+
+    def take(self) -> list[str]:
+        with self._lock:
+            items, self._items = self._items, []
+            self._event.clear()
+            return items
+
+    def close(self) -> list[str]:
+        """더 받지 않음. 아직 Claude 에게 쓰지 못한 메시지를 돌려준다."""
+        with self._lock:
+            self.open = False
+            items, self._items = self._items, []
+            return items
+
+    def wait(self, seconds: float) -> None:
+        self._event.wait(seconds)
+
+
+_RESULT_LINE = re.compile(rb'\s*\{\s*"type"\s*:\s*"result"')  # stream-json 의 한 차례 답 끝 줄
+
+
+def _is_result_line(raw: bytes) -> bool:
+    if _RESULT_LINE.match(raw):
+        return True
+    if b'"result"' not in raw:
+        return False
+    try:
+        return json.loads(raw).get("type") == "result"
+    except (ValueError, AttributeError):
+        return False
+
+
+INTERJECT_NOTE = "(The user sent this while you were working. Take it into account from here on.)\n"
+
+
+def _user_line(text: str) -> bytes:
+    return (json.dumps({"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": text}]}},
+                       ensure_ascii=False) + "\n").encode("utf-8")
+
+
 def _communicate_lines(process: subprocess.Popen[bytes], prompt: str, timeout: int, on_line,
-                       hard_limit: int | None = None) -> tuple[bytes, bytes]:
+                       hard_limit: int | None = None, inbox: "Inbox | None" = None) -> tuple[bytes, bytes]:
     """communicate() 와 같지만 stdout 을 한 줄씩 읽으며 on_line(줄) 을 부른다 (진행 상황 표시용).
     timeout 은 '출력이 없는 시간' 기준이다: 진행 상황이 계속 들어오면 기다리고, timeout 초 동안 아무 출력이 없을 때만 멈춘다.
     hard_limit: 출력이 있어도 넘지 않는 전체 상한 (초)."""
@@ -258,12 +320,17 @@ def _communicate_lines(process: subprocess.Popen[bytes], prompt: str, timeout: i
     err_chunks: list[bytes] = []
     started = last = time.time()
 
+    result_seen = _th.Event()  # stream-json 입력: 한 차례 답이 끝남 (끼어든 메시지가 없으면 입력을 닫아 Claude 를 끝낸다)
+
     def read_out() -> None:
         nonlocal last
         assert process.stdout is not None
         for raw in process.stdout:
             last = time.time()
             out_chunks.append(raw)
+            if inbox is not None and _is_result_line(raw):
+                result_seen.set()
+                inbox._event.set()
             try:
                 on_line(raw.decode("utf-8", "replace"))
             except Exception:
@@ -276,10 +343,46 @@ def _communicate_lines(process: subprocess.Popen[bytes], prompt: str, timeout: i
     readers = [_th.Thread(target=read_out, daemon=True), _th.Thread(target=read_err, daemon=True)]
     for t in readers:
         t.start()
+    def feed() -> None:  # 끼어든 메시지를 쓰고, 답이 끝났는데 더 쓸 것이 없으면 입력을 닫는다
+        assert process.stdin is not None
+        try:
+            while process.poll() is None:
+                inbox.wait(0.5)
+                items = inbox.take()
+                if items:
+                    for text in items:
+                        process.stdin.write(_user_line(INTERJECT_NOTE + text))
+                    process.stdin.flush()
+                    result_seen.clear()  # 새 메시지 → 그 답(result)을 다시 기다림
+                    continue
+                if result_seen.is_set():
+                    left = inbox.close()
+                    if left:  # 닫는 사이에 들어온 메시지 → 마저 쓰고 계속
+                        inbox.open = True
+                        for text in left:
+                            process.stdin.write(_user_line(INTERJECT_NOTE + text))
+                        process.stdin.flush()
+                        result_seen.clear()
+                        continue
+                    break
+        except (BrokenPipeError, OSError, ValueError):
+            pass
+        finally:
+            try:
+                process.stdin.close()
+            except (BrokenPipeError, OSError, ValueError):
+                pass
+
     try:
         assert process.stdin is not None
-        process.stdin.write(prompt.encode("utf-8"))
-        process.stdin.close()
+        if inbox is not None:
+            process.stdin.write(_user_line(prompt))
+            process.stdin.flush()
+            inbox.start()
+            _th.Thread(target=feed, daemon=True).start()
+        else:
+            process.stdin.write(prompt.encode("utf-8"))
+            process.stdin.close()
     except (BrokenPipeError, OSError):
         pass
     limit = hard_limit or 0
@@ -323,9 +426,18 @@ def run_cli(name: str, arguments: list[str], prompt: str, timeout: int = TIMEOUT
     if info is not None:
         info["_process"] = process  # 승인이 필요한 지점에서 멈추기 위해 (PermissionWatch)
     on_line = (info or {}).get("on_line")
+    if not on_line and (info or {}).get("inbox") is not None:
+        info["inbox"].open = False  # 스트리밍하지 않는 실행 (도구 없는 Chat 등) → 끼어들기 대신 대기열
     try:
         if on_line:
-            stdout_bytes, stderr_bytes = _communicate_lines(process, prompt, timeout, on_line, (info or {}).get("hard_limit"))
+            inbox = (info or {}).get("inbox") if "--input-format" in arguments else None
+            if inbox is None and (info or {}).get("inbox") is not None:
+                info["inbox"].open = False  # 끼어들 수 없는 실행 → 이후 메시지는 대기열로
+            try:
+                stdout_bytes, stderr_bytes = _communicate_lines(process, prompt, timeout, on_line, (info or {}).get("hard_limit"), inbox)
+            finally:
+                if inbox is not None:
+                    inbox.open = False  # 이 실행은 끝 — 전하지 못한 메시지는 inbox 에 남아 서버가 대기열로 돌린다
         else:
             stdout_bytes, stderr_bytes = process.communicate(input=prompt.encode("utf-8"), timeout=timeout)
     except subprocess.TimeoutExpired as exc:
@@ -669,6 +781,8 @@ def _call_model(which, model, prompt, mode, workdir, timeout, info, cancel, imag
         # (Council 기록 도구만 있는 대화는 스트리밍하지 않음 — 답변마다 '작업 기록'이 붙지 않게)
         # 도구를 쓰는 실행: 한 줄씩 받아 어떤 도구·명령을 쓰는지 바로 보여 준다
         base = claude_args(model, stream=True, persist=mode in WRITE_MODES)
+        if info.get("inbox") is not None:  # ↪ 진행 중 끼어들기: 입력도 stream-json 으로 열어 둔다
+            base = base + ["--input-format", "stream-json"]
         if mode in WRITE_MODES:
             # Work 모드: 허용 목록에 없는 명령·MCP 도구가 막히면 그 자리에서 멈춘다 (건너뛰고 다음 작업을 하지 않게)
             watch = PermissionWatch(info)
