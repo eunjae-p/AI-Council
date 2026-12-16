@@ -60,7 +60,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.31.1"
+VERSION = "0.31.2"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -511,6 +511,14 @@ class Handler(BaseHTTPRequestHandler):
                 if pid and not projects.get(pid):
                     raise ValueError("프로젝트를 찾을 수 없습니다.")
                 self.send_json({"meta": store._public_meta(store.update_meta(cid(), project=pid))})
+            elif path == "/api/projects/order":  # ↕ 프로젝트 순서 (목록에서 끌어 옮김)
+                projects.reorder([str(x) for x in (body.get("ids") or [])][:500])
+                self.send_json({"projects": projects.list()})
+            elif path == "/api/conversations/order":  # ↕ 대화 순서: 받은 차례대로 0,1,2… (그 묶음 안에서)
+                ids = [str(x) for x in (body.get("ids") or [])][:2000]
+                for i, x in enumerate(ids):
+                    store.update_meta(store.check_id(x), order=i)
+                self.send_json({"ok": True})
             elif path == "/api/conversation/crossref":  # 🔗 이 대화에서 다른 대화 참고 켬/끔
                 self.send_json({"meta": store._public_meta(store.update_meta(cid(), cross_ref=bool(body.get("on", True))))})
             elif path == "/api/update/apply":

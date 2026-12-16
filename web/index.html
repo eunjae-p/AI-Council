@@ -160,6 +160,14 @@ a.imglink .inlimg{display:block;max-width:min(520px,100%);max-height:340px;margi
 .item .ft .ptag{font-size:11px;color:var(--muted);margin-right:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
 #projBtn.on .lbl{color:var(--council)} #xrefBtn:not(.on){opacity:.6}
 .projform textarea{width:100%;resize:vertical;font:inherit;font-size:13px;background:transparent;color:inherit;border:1px solid var(--line);border-radius:8px;padding:8px}
+.pgroup{display:flex;align-items:center;gap:6px;padding:7px 8px;margin-top:6px;border-radius:8px;cursor:pointer;font-size:13.5px;font-weight:600;user-select:none}
+.pgroup:hover{background:rgba(128,128,128,.12)} .pgroup .chev{width:12px;color:var(--muted);font-size:11px} .pgroup .pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgroup .pc{font-size:11px;color:var(--muted);font-weight:400} .pgroup .pset{background:none;border:0;color:var(--muted);padding:0 4px;cursor:pointer;opacity:0;font-size:15px} .pgroup:hover .pset{opacity:1}
+.pitems{margin-left:12px;padding-left:6px;border-left:1px solid var(--line)} .pitems .item{margin-left:0}
+.pmore{display:block;background:none;border:0;color:var(--muted);font-size:12.5px;padding:5px 10px;cursor:pointer;text-align:left} .pmore:hover{color:inherit}
+.pempty{font-size:12px;color:var(--muted);padding:6px 10px;opacity:.7}
+#list .item.dragging{opacity:.45} #list .drop-before{box-shadow:inset 0 2px 0 var(--council)} #list .drop-after{box-shadow:inset 0 -2px 0 var(--council)}
+#list .drop-into{outline:2px dashed var(--council);outline-offset:-2px}
 .logpath{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:14px 2px 4px;font-size:11px;color:var(--muted);opacity:.75}
 .logpath .lp{font-family:ui-monospace,Consolas,monospace;word-break:break-all;user-select:all}
 .logpath .lpbtn{font-size:11px;padding:1px 7px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
@@ -366,7 +374,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.31.1'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.31.2'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -1107,32 +1115,114 @@ function convIcons(x) {
   mb.title = models.length === 2 ? T('GPT와 Claude 모두 사용', 'Used GPT and Claude') : models.length ? T(`${models[0] === 'gpt' ? 'GPT' : 'Claude'} 사용`, `Used ${models[0] === 'gpt' ? 'GPT' : 'Claude'}`) : '';
   return { md, mb };
 }
+// ↕ 목록 순서: 끌어서 정한 순서(order)가 없는 대화(새 대화 등)가 위에 최근 순, 그 아래 정한 순서대로
+function sortConv(list) {
+  if (S.scope === 'trash') return list;
+  return [...list].sort((a, b) => {
+    const ao = a.order == null, bo = b.order == null;
+    if (ao !== bo) return ao ? -1 : 1;
+    if (!ao && a.order !== b.order) return a.order - b.order;
+    return (b.updated_at || 0) - (a.updated_at || 0);
+  });
+}
+const PROJ_PREVIEW = 5;  // 모든 대화 보기에서 프로젝트마다 먼저 보여 줄 대화 수 (나머지는 '모두 보기')
+function projCollapsed() { try { return JSON.parse(store.get('councilProjFold') || '{}'); } catch { return {}; } }
+function setProjCollapsed(id, on) { const m = projCollapsed(); if (on) m[id] = 1; else delete m[id]; try { store.set('councilProjFold', JSON.stringify(m)); } catch {} }
+function convItem(x) {
+  const b = el('div', 'item' + (x.id === S.current && S.scope !== 'trash' ? ' on' : ''));
+  const { md, mb } = convIcons(x), hd = el('div', 'hd'), ft = el('div', 'ft');
+  hd.append(md, el('span', 't', x.title === '새 대화' ? T('새 대화', 'New chat') : x.title));
+  if (S.runs.has(x.id) || x.busy) { const sp = el('span', 'runspin'); sp.title = T('진행 중', 'Working'); hd.append(sp); }
+  ft.append(el('span', 's', `${fmt(S.scope === 'trash' ? x.deleted_at : x.updated_at)} · ${T(`메시지 ${x.message_count}`, `${x.message_count} msgs`)}`), mb);
+  if (x.project && S.listGrouped === false && !S.projFilter) { const pn = projName(x.project); if (pn) ft.prepend(el('span', 'ptag', '📁 ' + pn)); }
+  b.append(hd, ft);
+  if (S.scope === 'trash') {
+    const row = el('div', 'row'), r = el('button', 'small', T('복구', 'Restore')), p = el('button', 'small danger', T('영구 삭제', 'Delete forever'));
+    r.onclick = async () => { try { await api('/api/conversation/restore', { id:x.id }); toast(T('복구했습니다', 'Restored')); await loadList(); } catch (e) { toast(e.message, true); } };
+    p.onclick = async () => { if (!confirm(T(`'${x.title}' 대화를 영구 삭제할까요?\n되돌릴 수 없습니다.`, `Delete '${x.title}' forever?\nThis cannot be undone.`))) return;
+      try { await api('/api/conversation/purge', { id:x.id }); toast(T('영구 삭제했습니다', 'Deleted forever')); await loadList(); } catch (e) { toast(e.message, true); } };
+    row.append(r, p); b.append(row);
+  } else {
+    b.tabIndex = 0; b.onclick = () => openConversation(x.id); b.onkeydown = e => { if (e.key === 'Enter') openConversation(x.id); };
+    // ↕ 끌어서 순서 바꾸기 · 다른 프로젝트 묶음(또는 프로젝트 이름)에 놓으면 그 프로젝트로 옮김
+    b.draggable = true; b.dataset.id = x.id; b.dataset.proj = x.project || '';
+    b.ondragstart = e => { S.dragConv = x.id; S.dragProj = null; b.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'conv:' + x.id); } catch {} };
+    b.ondragend = () => { S.dragConv = null; b.classList.remove('dragging'); clearDropMarks(); };
+    b.ondragover = e => { if (!S.dragConv || S.dragConv === x.id) return; e.preventDefault(); clearDropMarks(); const r = b.getBoundingClientRect(); b.classList.add(e.clientY < r.top + r.height / 2 ? 'drop-before' : 'drop-after'); };
+    b.ondragleave = () => b.classList.remove('drop-before', 'drop-after');
+    b.ondrop = e => { e.preventDefault(); const after = b.classList.contains('drop-after'); clearDropMarks(); const d = dragged(e); S.dragConv = S.dragProj = null; if (d.conv && d.conv !== x.id) dropConv(d.conv, x.project || '', x.id, after); };
+  }
+  return b;
+}
+function dragged(e) {  // 끌고 있는 것: 놓을 때 dataTransfer 기준 (목록을 다시 그려도 정확하게)
+  let t = ''; try { t = e.dataTransfer.getData('text/plain') || ''; } catch {}
+  if (t.startsWith('conv:')) return { conv: t.slice(5) }; if (t.startsWith('proj:')) return { proj: t.slice(5) };
+  return { conv: S.dragConv, proj: S.dragProj };
+}
+function clearDropMarks() { document.querySelectorAll('.drop-before,.drop-after,.drop-into').forEach(n => n.classList.remove('drop-before', 'drop-after', 'drop-into')); }
+async function dropConv(id, proj, targetId, after) {  // proj: 놓은 곳의 프로젝트 ('' = 프로젝트 없음), targetId 없으면 맨 위
+  const moved = S.list.find(c => c.id === id); if (!moved) return;
+  try {
+    if ((moved.project || '') !== proj) { await api('/api/conversation/project', { conversation_id:id, project:proj }); moved.project = proj || null; if (S.meta && S.current === id) { S.meta.project = proj || null; renderHeader(); } }
+    const group = sortConv(S.list.filter(c => !c.archived && (c.project || '') === proj && c.id !== id));
+    let k = targetId ? group.findIndex(c => c.id === targetId) : -1;
+    k = k < 0 ? 0 : k + (after ? 1 : 0);
+    group.splice(k, 0, moved);
+    await api('/api/conversations/order', { ids: group.map(c => c.id) });
+    group.forEach((c, i) => c.order = i);
+    renderList(); loadList().catch(() => {});
+  } catch (e) { toast(e.message, true); }
+}
+async function dropProject(dragId, targetId, after) {
+  const ids = S.projects.map(p => p.id).filter(x => x !== dragId);
+  let k = ids.indexOf(targetId); k = k < 0 ? ids.length : k + (after ? 1 : 0); ids.splice(k, 0, dragId);
+  try { S.projects = (await api('/api/projects/order', { ids })).projects; renderProjSel(); renderList(); } catch (e) { toast(e.message, true); }
+}
+function projHeader(p, count, folded) {  // p 없으면 '프로젝트 없는 대화'
+  const h = el('div', 'pgroup' + (folded ? ' folded' : '')), key = p ? p.id : '__none__';
+  const name = el('span', 'pn', (p ? '📁 ' + p.name : T('💬 프로젝트 없는 대화', '💬 Chats without a project')));
+  h.append(el('span', 'chev', folded ? '▸' : '▾'), name, el('span', 'pc', String(count)));
+  if (p) { const g = el('button', 'pset', '⋯'); g.title = T('프로젝트 설정', 'Project settings'); g.onclick = e => { e.stopPropagation(); projectModal(p); }; h.append(g); }
+  h.onclick = () => { setProjCollapsed(key, !folded); renderList(); };
+  h.ondragover = e => { if (S.dragConv || (S.dragProj && p && S.dragProj !== p.id)) { e.preventDefault(); clearDropMarks(); h.classList.add(S.dragProj ? (e.offsetY < h.offsetHeight / 2 ? 'drop-before' : 'drop-after') : 'drop-into'); } };
+  h.ondragleave = () => h.classList.remove('drop-into', 'drop-before', 'drop-after');
+  h.ondrop = e => { e.preventDefault(); const after = h.classList.contains('drop-after'); clearDropMarks(); const d = dragged(e); S.dragConv = S.dragProj = null;
+    if (d.conv) dropConv(d.conv, p ? p.id : '', null, false); else if (d.proj && p && d.proj !== p.id) dropProject(d.proj, p.id, after); };
+  if (p) { h.draggable = true;  // ↕ 프로젝트 순서도 끌어서
+    h.ondragstart = e => { S.dragProj = p.id; S.dragConv = null; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'proj:' + p.id); } catch {} };
+    h.ondragend = () => { S.dragProj = null; clearDropMarks(); }; }
+  return h;
+}
 function renderList() {
   if ($('#search').value.trim()) return; // 검색 결과 표시 중
   const box = $('#list'); box.innerHTML = '';
   let items = S.list;
   if (S.scope === 'all') items = items.filter(x => !x.archived);
   if (S.scope === 'archived') items = items.filter(x => x.archived);
+  // 📁 모든 대화 보기(대화 탭): Claude 앱처럼 프로젝트별로 묶어서 보여 줌
+  S.listGrouped = S.scope === 'all' && !S.projFilter && S.projects.length > 0;
+  if (S.listGrouped) {
+    const fold = projCollapsed();
+    S.projects.forEach(p => {
+      const g = sortConv(items.filter(x => x.project === p.id)), folded = !!fold[p.id];
+      box.append(projHeader(p, g.length, folded));
+      if (folded) return;
+      const wrap = el('div', 'pitems');
+      g.slice(0, PROJ_PREVIEW).forEach(x => wrap.append(convItem(x)));
+      if (g.length > PROJ_PREVIEW) { const more = el('button', 'pmore', T(`모두 보기 (${g.length})`, `See all (${g.length})`)); more.onclick = () => setProjFilter(p.id); wrap.append(more); }
+      if (!g.length) wrap.append(el('div', 'pempty', T('대화를 여기로 끌어 놓으세요', 'Drag chats here')));
+      box.append(wrap);
+    });
+    const rest = sortConv(items.filter(x => !x.project || !projName(x.project))), folded = !!fold.__none__;
+    box.append(projHeader(null, rest.length, folded));
+    if (!folded) { const wrap = el('div', 'pitems'); rest.forEach(x => wrap.append(convItem(x))); box.append(wrap); }
+    return;
+  }
   if (S.projFilter === '__none__') items = items.filter(x => !x.project);
   else if (S.projFilter) items = items.filter(x => x.project === S.projFilter);
   if (!items.length) { box.append(el('div', 'empty-list', S.scope === 'trash' ? T('휴지통이 비어 있습니다.', 'The trash is empty.') : S.scope === 'archived' ? T('보관된 대화가 없습니다.', 'No archived chats.') : T('대화가 없습니다.', 'No chats yet.'))); return; }
-  items.forEach(x => {
-    const b = el('div', 'item' + (x.id === S.current && S.scope !== 'trash' ? ' on' : ''));
-    const { md, mb } = convIcons(x), hd = el('div', 'hd'), ft = el('div', 'ft');
-    hd.append(md, el('span', 't', x.title === '새 대화' ? T('새 대화', 'New chat') : x.title));
-    if (S.runs.has(x.id) || x.busy) { const sp = el('span', 'runspin'); sp.title = T('진행 중', 'Working'); hd.append(sp); }
-    ft.append(el('span', 's', `${fmt(S.scope === 'trash' ? x.deleted_at : x.updated_at)} · ${T(`메시지 ${x.message_count}`, `${x.message_count} msgs`)}`), mb);
-    if (x.project && !S.projFilter) { const pn = projName(x.project); if (pn) ft.prepend(el('span', 'ptag', '📁 ' + pn)); }
-    b.append(hd, ft);
-    if (S.scope === 'trash') {
-      const row = el('div', 'row'), r = el('button', 'small', T('복구', 'Restore')), p = el('button', 'small danger', T('영구 삭제', 'Delete forever'));
-      r.onclick = async () => { try { await api('/api/conversation/restore', { id:x.id }); toast(T('복구했습니다', 'Restored')); await loadList(); } catch (e) { toast(e.message, true); } };
-      p.onclick = async () => { if (!confirm(T(`'${x.title}' 대화를 영구 삭제할까요?\n되돌릴 수 없습니다.`, `Delete '${x.title}' forever?\nThis cannot be undone.`))) return;
-        try { await api('/api/conversation/purge', { id:x.id }); toast(T('영구 삭제했습니다', 'Deleted forever')); await loadList(); } catch (e) { toast(e.message, true); } };
-      row.append(r, p); b.append(row);
-    } else { b.tabIndex = 0; b.onclick = () => openConversation(x.id); b.onkeydown = e => { if (e.key === 'Enter') openConversation(x.id); }; }
-    box.append(b);
-  });
+  if (S.projFilter && S.projFilter !== '__none__') { const back = el('button', 'pmore', T('← 모든 대화', '← All chats')); back.onclick = () => setProjFilter(''); box.append(back); }
+  sortConv(items).forEach(x => box.append(convItem(x)));
 }
 function setScope(scope) {
   S.scope = scope;
@@ -1209,7 +1299,7 @@ async function openConversation(id, focusIndex) {
   } catch (e) { toast(e.message, true); throw e; }
 }
 // 📁 프로젝트 · 🔗 다른 대화 참고 (V0.31.0)
-S.projects = []; S.projFilter = store.get('councilProjFilter') || '';
+S.listGrouped = false; S.projects = []; S.projFilter = store.get('councilProjFilter') || '';
 function projName(id) { const p = S.projects.find(x => x.id === id); return p ? p.name : ''; }
 async function loadProjects() {
   try { S.projects = (await api('/api/projects')).projects || []; } catch { S.projects = []; }

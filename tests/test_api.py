@@ -910,6 +910,14 @@ ok("## Project: VQC 2.0" in log and "Other chats in this project" not in log and
 post("/api/conversation/project", {"conversation_id":po, "project":pj["id"]})
 ok(get("/api/conversation?id="+po)["meta"]["project"]==pj["id"], "move chat into project")
 ok(post("/api/conversation/project", {"conversation_id":po, "project":"zzz"})[0]==400, "move to unknown project refused")
+# ↕ 순서: 대화·프로젝트를 끌어 옮긴 순서 저장
+pj2 = post("/api/projects", {"name":"가 프로젝트"})["project"]
+post("/api/conversations/order", {"ids":[pb, pa]})
+_li = {x["id"]: x for x in get("/api/conversations")["items"]}
+ok(_li[pb]["order"]==0 and _li[pa]["order"]==1 and _li[po]["order"] is None, "conversation order saved (others stay unordered)")
+ok([p_["id"] for p_ in post("/api/projects/order", {"ids":[pj["id"], pj2["id"]]})["projects"]]==[pj["id"], pj2["id"]], "project order overrides name order")
+ok(post("/api/conversations/order", {"ids":["../x"]})[0]==400, "order rejects bad ids")
+post("/api/projects/delete", {"id":pj2["id"]})
 post("/api/projects/delete", {"id":pj["id"]})
 ok(get("/api/projects")["projects"]==[] and get("/api/conversation?id="+pa)["meta"]["project"] is None, "delete project keeps chats (no project)")
 # 🔎 Council 대화 기록 MCP 서버 (stdio JSON-RPC, 읽기 전용)

@@ -2,7 +2,7 @@
 
 **🇰🇷 한국어** · [🇺🇸 English](#english)
 
-> **현재 버전: V0.31.1** (2026-11-27) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
+> **현재 버전: V0.31.2** (2026-11-27) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
 
 하나의 채팅 화면에서 질문마다 **GPT / Claude / 토론(Discussion)** 을 골라 답을 받는 로컬 멀티모델 채팅 앱입니다.
 각 PC에서 **구독 계정으로 로그인한 Codex CLI(GPT)와 Claude Code CLI(Claude)** 를 사용하며, API 키는 쓰지 않습니다.
@@ -11,11 +11,11 @@
 
 | 버전 | 날짜 | 주요 변경 |
 |---|---|---|
+| [V0.31.2](CHANGELOG.md#v0312-2026-12-16) | 12-16 | 🗂 **대화 목록을 프로젝트별로 묶어 보기** · ↕ 끌어서 순서 바꾸기·프로젝트 옮기기 |
 | [V0.31.1](CHANGELOG.md#v0311-2026-12-15) | 12-15 | 🔎 **모델이 직접 다른 대화 검색·읽기** (Council 기록 MCP, 읽기 전용) · Claude 데스크톱 앱 연결 |
 | [V0.31.0](CHANGELOG.md#v0310-2026-12-15) | 12-15 | 📁 **프로젝트**(지침·공유 메모) · 🔗 **다른 대화 참고** — 대화끼리 서로의 진행 상황을 앎 |
 | [V0.30.4](CHANGELOG.md#v0304-2026-12-10) | 12-10 | 📎 **긴 글 붙여넣기 → 자동 첨부**, 첨부 칩 눌러 크게 보기 |
 | [V0.30.3](CHANGELOG.md#v0303-2026-12-10) | 12-10 | 🏷 모드 이름 **💬 Chat / 🛠 Work** (한국어 화면도) |
-| [V0.30.2](CHANGELOG.md#v0302-2026-12-09) | 12-09 | 💾 **대화 맨 아래에 기록 파일 경로** — 복사·위치 열기 |
 
 이전 버전은 [CHANGELOG.md](CHANGELOG.md)에서 볼 수 있습니다.
 
@@ -43,6 +43,8 @@
 
 - **ComfyUI 워크플로우 JSON 분석** — 노드·색상 등급(MUST/SHOULD)·모델 파일을 코드가 먼저 정리해 정확하게 분석
 - **📁 프로젝트 · 🔗 다른 대화 참고** (Claude·GPT 앱처럼) — 왼쪽 위 프로젝트 선택에서 ＋ 로 프로젝트를 만들고(이름·**지침**·**공유 메모**), 대화 위 📁 버튼으로 대화를 옮깁니다. 프로젝트를 보고 있을 때 만든 새 대화는 그 프로젝트에 들어갑니다.
+  - **🗂 모든 대화** 보기에서는 Claude 앱처럼 대화가 **프로젝트별로 묶여** 보입니다 (▾ 접기·펼치기, 프로젝트마다 5개 + 모두 보기, ⋯ 프로젝트 설정). 맨 아래는 '프로젝트 없는 대화'.
+  - **↕ 끌어서 옮기기**: 대화를 끌어 순서를 바꾸고, 다른 프로젝트 묶음(또는 프로젝트 이름)에 놓으면 그 프로젝트로 옮겨집니다. 프로젝트 이름도 끌어서 순서를 바꿀 수 있습니다. 새 대화·아직 옮기지 않은 대화는 각 묶음 맨 위에 최근 순으로 나옵니다.
   - 같은 프로젝트의 대화끼리는 서로의 진행 상황(최근 질문·마지막 결론·작업 폴더)을 자동으로 알고, 프로젝트 지침·공유 메모는 모든 대화에 적용됩니다.
   - 프로젝트가 없는 대화도 최근 대화 몇 개의 현황을 짧게 압니다. 질문에 다른 대화 **제목**이 나오면 그 대화 내용을 찾아 참고하고, "다른 대화에서…"라고 하면 기록을 검색합니다.
   - 대화 위 **🔗 다른 대화 참고**로 대화마다 끌 수 있습니다 (프로젝트 지침은 그대로).
@@ -389,7 +391,7 @@ ZIP 안의 `__MACOSX`·`.git`·`node_modules`, 폴더 밖을 가리키는 경로
 
 # 🇺🇸 AI Council (English)
 
-> **Current version: V0.31.1** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
+> **Current version: V0.31.2** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
 
 **Ask GPT, Claude, or both at once — from one local chat window, using the subscriptions you already pay for.**
 
@@ -417,7 +419,7 @@ It drives the official **Codex CLI (GPT)** and **Claude Code CLI (Claude)** sign
 - **🔌 Claude MCP / GPT MCP** — use connected tools such as Blender with either model. Claude: only tools you allow run automatically, others ask first. GPT: all tools registered in Codex are enabled when on.
 - **Collaboration** — Discussion + Work (V0.29.0): agree before changing anything, then run once. Both models first analyze the real files **read-only** (what to change, what not to touch, edge cases, how to verify) → the moderator compares them and only the disputed points are debated → the conclusion is a full **implementation spec** with both models' points → the model you pick (**Run: Claude / Run: GPT**) carries it out **once** and verifies it itself. No post-run review/fix pass (no double work). The steps are collapsed above, and the **🏁 Final result** comes last.
 - **Attachments** — text/JSON, images, video (12 frames via ffmpeg), ZIP (safely extracted: file list, text/code contents, up to 8 images; in work mode the extracted folder can be opened); drag & drop or Ctrl+V. ComfyUI workflow JSON is pre-summarized (nodes, models, color-coded required inputs). **🧩 Embedded workflows are read automatically**: attach a ComfyUI output PNG/WebP/video (Video Combine) and its workflow/prompt metadata (nodes, links, values) is summarized for both models — no path needed — and saved as `.workflow.json` (A1111 `parameters` too). Pasted (Ctrl+V) images lose metadata in the browser, so drag the file instead
-- **📁 Projects · 🔗 Other chats** (like the Claude/GPT apps) — create projects (name, **instructions**, **shared notes**) from the project picker at the top left and move chats with the 📁 button. Chats in a project know each other's progress (recent asks, latest conclusion, working folder); chats without a project know your few most recent chats. Mention another chat's **title** and its content is looked up; say "other chat" and the history is searched. Turn it off per chat with **🔗 Other chats**. GPT and Claude also get read-only **🔎 Council history tools** (`search_chats`, `read_chat`, …) to look things up themselves, and ⚙ Settings can copy a config that connects the same tools to the **Claude desktop app**.
+- **📁 Projects · 🔗 Other chats** (like the Claude/GPT apps) — create projects (name, **instructions**, **shared notes**) from the project picker at the top left and move chats with the 📁 button. Chats in a project know each other's progress (recent asks, latest conclusion, working folder); chats without a project know your few most recent chats. In 🗂 All chats the list is **grouped by project** like the Claude app (collapse, 5 per project + See all); **drag** chats to reorder or onto another project to move them, and drag project names to reorder projects. Mention another chat's **title** and its content is looked up; say "other chat" and the history is searched. Turn it off per chat with **🔗 Other chats**. GPT and Claude also get read-only **🔎 Council history tools** (`search_chats`, `read_chat`, …) to look things up themselves, and ⚙ Settings can copy a config that connects the same tools to the **Claude desktop app**.
 - **📎 Long pastes become attachments; preview attachments** — pasting more than 4,000 characters (or 80 lines) into the input turns it into `Pasted text 1.txt`, like the apps. Click an attachment chip to view the image/video large or read the text (pasted text can be put back into the input)
 - **💾 Chat log location** — a small line at the bottom of each chat shows where it is saved (`data/conversations/<id>.jsonl`), with Copy and 📁 Show in folder
 - **💰 Token saving** — always on: the start of the recent-context window stays fixed so each prompt begins like the previous one and hits the CLIs' prompt cache (cached input counts much cheaper); older discussions keep only the conclusion; the final summary uses a short context; images are re-sent only when the question is about them. Every answer shows 🪙 tokens (new input / cached input / output), with daily totals at the bottom left. **Models run with their CLI defaults** (V0.30.0, Saver removed): account-default model, no effort/reasoning override, and app-like context (about 120k characters of recent messages; older parts are summarized only when it overflows). Pin a model in ⚙ Settings → Advanced.

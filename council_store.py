@@ -286,6 +286,7 @@ class ConversationStore:
             "full_access": bool(meta.get("full_access")),  # 전체 권한 모드 (이 대화에만, 기본 꺼짐)
             "project": meta.get("project") or None,  # 📁 프로젝트 id
             "cross_ref": meta.get("cross_ref") is not False,  # 🔗 다른 대화 참고 (기본 켬)
+            "order": meta.get("order"),  # ↕ 목록에서 직접 끌어 정한 순서 (없으면 최근 순)
         }
 
     def detail(self, conversation_id: str) -> dict:

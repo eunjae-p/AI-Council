@@ -48,7 +48,17 @@ class Projects:
         os.replace(tmp, self.path)
 
     def list(self) -> list[dict]:
-        return sorted(self._load(), key=lambda p: str(p.get("name", "")).casefold())
+        # ↕ 끌어서 정한 순서가 먼저, 나머지는 이름 순
+        return sorted(self._load(), key=lambda p: (p.get("order") is None, p.get("order") or 0, str(p.get("name", "")).casefold()))
+
+    def reorder(self, ids: list[str]) -> None:
+        with _lock:
+            items = self._load()
+            pos = {pid: i for i, pid in enumerate(ids)}
+            for p in items:
+                if p["id"] in pos:
+                    p["order"] = pos[p["id"]]
+            self._save(items)
 
     def get(self, project_id: str | None) -> dict | None:
         if not project_id:
