@@ -81,6 +81,25 @@ class Settings:
             data["gpt_fallback"] = clean[:5]
             self._save(data)
 
+    WORK_LIMITS = (60, 120, 180, 360, 0)  # 분. 0 = 전체 시간 제한 없음 (진행이 15분 동안 없을 때 멈추는 것은 그대로)
+
+    def work_limit(self) -> int | None:
+        """⏱ Work 모드 전체 시간 상한(분). None = 저장 안 함(기본 60분), 0 = 제한 없음."""
+        v = self._load().get("work_limit_min")
+        return v if isinstance(v, int) and v in self.WORK_LIMITS else None
+
+    def set_work_limit(self, value: object) -> None:
+        try:
+            v = int(value)
+        except (TypeError, ValueError):
+            raise ValueError("작업 시간 제한 값이 올바르지 않습니다.") from None
+        if v not in self.WORK_LIMITS:
+            raise ValueError("작업 시간 제한 값이 올바르지 않습니다.")
+        with _lock:
+            data = self._load()
+            data["work_limit_min"] = v
+            self._save(data)
+
     FEATURES = ("image", "web", "mcp_claude", "mcp_gpt")
 
     def features(self) -> dict:
@@ -105,7 +124,7 @@ class Settings:
         custom = str(self._load().get("image_dir") or "").strip()
         exe = find_app_browser()
         return {"image_dir": custom or str(default_image_dir()), "image_dir_default": str(default_image_dir()),
-                "image_dir_custom": bool(custom), "window_mode": self.window_mode(), "features": self.features(), "gpt_fallback": self.gpt_fallback(),
+                "image_dir_custom": bool(custom), "window_mode": self.window_mode(), "features": self.features(), "gpt_fallback": self.gpt_fallback(), "work_limit_min": 60 if self.work_limit() is None else self.work_limit(),
                 "app_browser": Path(exe).stem if exe else "",
                 "shortcuts_supported": os.name == "nt" or sys.platform == "darwin"}
 

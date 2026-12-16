@@ -376,7 +376,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.31.6'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.31.7'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -610,8 +610,8 @@ function msgEl(item, index) {
     head.append(go);
   }
   if (item.paused === 'timeout') {
-    const pz = el('div', 'paused', T('⏱ 시간 제한(최대 60분 또는 15분 동안 진행 없음)으로 멈췄습니다. 지금까지 한 작업은 그대로 있고, 이어서 진행하면 이 지점부터 계속합니다 (1시간 안에 누르면 이전 기록을 캐시에서 읽어 토큰이 적게 듭니다).',
-      '⏱ Stopped by the time limit (60 min max, or 15 min with no progress). Work done so far is kept; Continue picks up from here (within about an hour the earlier history is read from cache, so it costs fewer tokens).'));
+    const pz = el('div', 'paused', T('⏱ 시간 제한(⚙ 환경설정의 작업 시간 상한, 또는 15분 동안 진행 없음)으로 멈췄습니다. 지금까지 한 작업은 그대로 있고, 이어서 진행하면 이 지점부터 계속합니다 (1시간 안에 누르면 이전 기록을 캐시에서 읽어 토큰이 적게 듭니다).',
+      '⏱ Stopped by the time limit (the work time cap in ⚙ Settings, or 15 min with no progress). Work done so far is kept; Continue picks up from here (within about an hour the earlier history is read from cache, so it costs fewer tokens).'));
     let q = null; for (let i = (index ?? S.items.length) - 1; i >= 0; i--) if (S.items[i] && S.items[i].role === 'user') { q = S.items[i]; break; }
     if (q && canResume(item, q)) {
       const go = el('button', 'small', T('↪ 이어서 진행', '↪ Continue'));
@@ -2171,6 +2171,15 @@ async function openSettings() {
         `App window: a dedicated window without address bar or tabs (uses ${appName}). Closing it keeps the server running; quit with 'Quit app' at the bottom left.`)
     : T('Edge·Chrome 을 찾지 못해 앱 창 대신 기본 브라우저 탭으로 엽니다.', 'Edge/Chrome not found, so Council opens in a normal browser tab.'));
   body.append(lab2, seg, hint2);
+  // ⏱ Work 모드 전체 시간 상한 (Blender 처럼 오래 걸리는 작업용). 진행이 15분 동안 없으면 멈추는 것은 그대로
+  const lab4 = el('label', '', T('⏱ Work 모드 시간 상한', '⏱ Work mode time cap'));
+  const seg4 = el('div', 'seg'); let wl = st.work_limit_min == null ? 60 : st.work_limit_min;
+  [[60, T('60분', '60 min')], [120, T('2시간', '2 h')], [180, T('3시간', '3 h')], [360, T('6시간', '6 h')], [0, T('제한 없음', 'No cap')]].forEach(([v, t]) => {
+    const b = el('button', v === wl ? 'on' : '', t); b.type = 'button';
+    b.onclick = () => { wl = v; seg4.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+    seg4.append(b); });
+  body.append(lab4, seg4, el('div', 'hint', T('진행 상황이 계속 나오는 동안 이 시간까지 기다립니다. 15분 동안 아무 진행이 없으면 상한과 관계없이 멈춥니다 (멈춰도 ↪ 이어서 진행 가능).',
+    'Council waits up to this long while progress keeps coming. It still stops after 15 minutes with no progress, whatever the cap (↪ Continue resumes).')));
   if (st.shortcuts_supported) {
     const lab3 = el('label', '', T('🖥 실행 바로가기', '🖥 Launcher shortcut'));
     const mk = el('button', 'ghost small', T('바로가기 만들기', 'Create shortcut'));
@@ -2183,7 +2192,7 @@ async function openSettings() {
   body.append(adv);
   const mm = modal(T('⚙ 환경설정', '⚙ Settings'), body, [{ label:T('닫기', 'Close') }, { label:T('저장', 'Save'), primary:true, keep:true, onClick: async () => {
     const v = inp.value.trim();
-    try { const r = await api('/api/settings', { image_dir: v === st.image_dir_default ? '' : v, window_mode: wm, features: feat, gpt_fallback: fbInp.value }); applyFeatures(r.features); toast(T('저장했습니다', 'Saved')); mm.remove(); }
+    try { const r = await api('/api/settings', { image_dir: v === st.image_dir_default ? '' : v, window_mode: wm, features: feat, gpt_fallback: fbInp.value, work_limit_min: wl }); applyFeatures(r.features); toast(T('저장했습니다', 'Saved')); mm.remove(); }
     catch (e) { toast(e.message, true); } } }]);
   const rm = mm.remove.bind(mm); mm.remove = () => { mEl.classList.remove('open'); $('#modelsHome').after(mEl); rm(); };  // 모델 선택은 닫을 때 원래 자리(숨김)로
 }

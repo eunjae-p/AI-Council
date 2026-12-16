@@ -671,6 +671,11 @@ post("/api/chat", {"question":"PROGRESS_LOOP 작업 2","conversation_id":ct2,"ta
 a = get("/api/conversation?id="+ct2)["items"][-1]
 ok(a.get("paused")=="timeout" and a.get("claude_session","").startswith("sess-") and a["elapsed"] < 12 and "진행" in a["content"], f"hard limit -> paused with session, not an error ({a.get('paused')}, {a.get('elapsed')}s)")
 w.WORK_HARD_LIMIT = 60
+# ⏱ 환경설정의 Work 시간 상한: 기본 60분, 0 = 제한 없음, 정해진 값만
+ok(get("/api/settings")["work_limit_min"]==60, "work cap default 60 min")
+ok(post("/api/settings", {"work_limit_min":0})["work_limit_min"]==0 and w.settings.work_limit()==0, "work cap can be turned off")
+ok(post("/api/settings", {"work_limit_min":45})[0]==400, "work cap only from the list")
+post("/api/settings", {"work_limit_min":60})
 post("/api/chat", {"question":"SILENT_HANG 작업","conversation_id":ct2,"target":"claude","mode":"work","workdir":str(cw)}, raw=True)
 a = get("/api/conversation?id="+ct2)["items"][-1]
 ok(a.get("paused")=="timeout" and a["elapsed"] < 10, f"no output for the idle limit -> paused ({a.get('elapsed')}s)")

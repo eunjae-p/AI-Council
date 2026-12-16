@@ -60,7 +60,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.31.6"
+VERSION = "0.31.7"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -642,6 +642,8 @@ class Handler(BaseHTTPRequestHandler):
                     settings.set_window_mode(str(body.get("window_mode") or ""))
                 if "features" in body:
                     settings.set_features(body.get("features"))
+                if "work_limit_min" in body:
+                    settings.set_work_limit(body.get("work_limit_min"))
                 if "gpt_fallback" in body:
                     settings.set_gpt_fallback(body.get("gpt_fallback"))
                 self.send_json(settings.state())
@@ -1134,7 +1136,8 @@ class Handler(BaseHTTPRequestHandler):
             # 전체 권한은 Claude 의 작업 실행에만 (토론의 계획·검토 = read, 대화·이미지 모드, GPT 는 그대로)
             fa = full_access and which == "claude" and (call_mode or mode) == "work"
             if (call_mode or mode) in ("work", "edit"):
-                run_info["hard_limit"] = WORK_HARD_LIMIT
+                lim = settings.work_limit()  # ⏱ 환경설정: None = 기본(WORK_HARD_LIMIT), 0 = 전체 제한 없음
+                run_info["hard_limit"] = WORK_HARD_LIMIT if lim is None else lim * 60
             call_mode = call_mode or mode
             # 🎨 토론 중 GPT 가 이미지 도구로 만든 이미지도 단독 대화처럼 화면 표시 + 저장 폴더로
             img_watch = discussion and which == "gpt" and call_mode not in ("work", "edit")  # 토론·작성(초안→검토) 모두

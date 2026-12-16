@@ -59,6 +59,7 @@ PAIRS: list[tuple[str, str]] = [
     ("GPT 사용 한도: {x} 모두 한도 중이라 GPT 를 부르지 않았습니다. 잠시 뒤 다시 보내거나 대상을 Claude 로 바꾸세요.", "GPT usage limit: {x} are all still limited, so GPT was not called. Try again later or switch the target to Claude."),
     ("GPT 사용 한도: {x} 모두 한도에 도달했습니다 ({y} 이후 다시 사용 가능).", "GPT usage limit: {x} all hit the limit (available again after {y})."),
     ("GPT 사용 한도: {x} 모두 한도에 도달했습니다.", "GPT usage limit: {x} all hit the limit."),
+    ("작업 시간 제한 값이 올바르지 않습니다.", "Invalid work time limit."),
     ("GPT 사용 한도 도달 → {x} 로 자동 전환해 다시 답하는 중", "GPT usage limit reached → switching to {x} and answering again"),
     ("GPT 사용 한도에 도달해 {a} 로 자동 전환해 답했습니다 (원래 모델은 {b} 이후 다시 사용).", "GPT hit its usage limit, so {a} answered instead (the original model is used again after {b})."),
     ("GPT 사용 한도에 도달해 {x} 로 자동 전환해 답했습니다.", "GPT hit its usage limit, so {x} answered instead."),

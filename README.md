@@ -2,7 +2,7 @@
 
 **🇰🇷 한국어** · [🇺🇸 English](#english)
 
-> **현재 버전: V0.31.6** (2026-12-16) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
+> **현재 버전: V0.31.7** (2026-12-16) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
 
 하나의 채팅 화면에서 질문마다 **GPT / Claude / 토론(Discussion)** 을 골라 답을 받는 로컬 멀티모델 채팅 앱입니다.
 각 PC에서 **구독 계정으로 로그인한 Codex CLI(GPT)와 Claude Code CLI(Claude)** 를 사용하며, API 키는 쓰지 않습니다.
@@ -11,10 +11,10 @@
 
 | 버전 | 날짜 | 주요 변경 |
 |---|---|---|
+| [V0.31.7](CHANGELOG.md#v0317-2026-12-16) | 12-16 | ⏱ **Work 시간 상한 선택** (최대 6시간·제한 없음) |
 | [V0.31.6](CHANGELOG.md#v0316-2026-12-16) | 12-16 | 🔁 한도는 모델별 기억·헛호출 없음 · 🗑 **오류 기록 지우기** |
 | [V0.31.5](CHANGELOG.md#v0315-2026-12-16) | 12-16 | 🔁 예비 모델 기본값 = **Luna Reserve**(`gpt-reserve`) |
 | [V0.31.4](CHANGELOG.md#v0314-2026-12-16) | 12-16 | 🔁 **GPT 사용 한도 → 예비 모델 자동 전환** (공식 Codex 앱처럼) |
-| [V0.31.3](CHANGELOG.md#v0313-2026-12-16) | 12-16 | 모델 고정 목록에 Claude Fable 5.2 · GPT-6.2 Sol 추가 |
 | [V0.31.0](CHANGELOG.md#v0310-2026-12-15) | 12-15 | 📁 **프로젝트**(지침·공유 메모) · 🔗 **다른 대화 참고** — 대화끼리 서로의 진행 상황을 앎 |
 
 이전 버전은 [CHANGELOG.md](CHANGELOG.md)에서 볼 수 있습니다.
@@ -174,7 +174,7 @@ GitHub의 최신 버전을 받는 방법은 두 가지입니다. 대화 기록�
    허용하면 **멈춘 Claude 세션을 그대로 이어서** 그 단계부터 실행합니다 (앞에서 읽은 파일·실행 결과를 기억, 처음부터 다시 하지 않음).
    토론 + Work 모드에서 Claude 가 실행 단계에서 멈춘 경우도 토론을 다시 하지 않고 그 세션만 이어서 진행합니다.
    승인은 빨리 할수록 쌉니다 — 1시간 안이면 이전 기록을 캐시에서 읽습니다 (🔔 알림을 켜 두세요).
-   **시간 제한**: 진행 상황이 계속 나오면 기다리고, **15분 동안 아무 진행이 없거나 60분**이 넘으면 멈춥니다.
+   **시간 제한**: 진행 상황이 계속 나오면 기다리고, **15분 동안 아무 진행이 없거나 전체 상한(기본 60분, ⚙ 환경설정에서 2·3·6시간·제한 없음)**을 넘으면 멈춥니다.
    멈춰도 작업은 버리지 않습니다 — **⏱ 시간 제한으로 멈췄습니다 · ↪ 이어서 진행** 을 누르면 그 세션에서 계속합니다.
    기본 허용 목록에는 `cat`·`ls`·`grep`·`sha1sum`·`cut`·`diff`·`git show` 같은 **읽기 전용 명령**이 들어 있습니다. `for … do … done` 반복문은 허용 목록으로 허용할 수 없어, Claude에게 단순한 명령으로 나눠 실행하도록 안내합니다.
 3. 허용 목록 관리: 작업 폴더 옆 **🛡** 버튼 (추가·삭제·기본값으로, **파일 복사·이동 허용** = cp·mv·copy·move·xcopy·robocopy·unzip·tar·zip, **개발 명령 한 번에 허용** = node·npm·npx·python·pip·uv·git — 누르면 방금 추가된 명령이 맨 위에 표시되고 버튼이 **✓ 개발 명령 허용됨**으로 바뀝니다). `python`·`node`·`rm`·`curl` 처럼 사실상 무엇이든 할 수 있는 명령은 빨간 표시가 붙습니다.
@@ -392,7 +392,7 @@ ZIP 안의 `__MACOSX`·`.git`·`node_modules`, 폴더 밖을 가리키는 경로
 
 # 🇺🇸 AI Council (English)
 
-> **Current version: V0.31.6** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
+> **Current version: V0.31.7** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
 
 **Ask GPT, Claude, or both at once — from one local chat window, using the subscriptions you already pay for.**
 
@@ -464,7 +464,7 @@ Clone with `git` (not ZIP) so the built-in updater works.
 - **Mode**: 💬 Chat (no file access) · 🛠 Work (reads, creates and edits files and runs commands in the working folder)
 - **📁＋ Additional folders** (Work mode): click 📁＋ next to the working folder to add more folders to read and edit (separate with `;`, up to 10; `--add-dir` for Claude and Codex). Commands, `HANDOFF.md` and the Git checkpoint still use the main working folder.
 - **Target**: GPT · Claude · Discussion (both debate → neutral conclusion; *Show debate rounds* expands each round)
-- **Work mode**: if a command is blocked even though it is allowed (Claude Code's own safety checks: paths outside the working folder, a whole drive as the working folder, protected folders), Council shows the reason instead of repeating the same approval card; use a project folder (e.g. `D:\VQC`) rather than a whole drive. The approval card offers **🧰 Allow all dev commands / file copy/move and run again** when the blocked command belongs to one of those groups, so you get asked less next time. When a command or MCP tool is blocked, Claude **pauses right there** (⏸, nothing after it runs) and a 🛡 card appears — **Allow once and run again** / **Always allow and run again** resumes the same Claude session from that step (also for the executor step in Discussion + Work, without rerunning the discussion). Approve soon: within about an hour the earlier history is read from cache. Time limit: Claude keeps going while it reports progress; it stops after 15 minutes with no progress or 60 minutes in total, and **↪ Continue** resumes the same session (work is not thrown away). Manage the allowlist with **🛡** next to the folder. In a Git repository you can review changes and **✅ Commit** or **↩ Revert**; with uncommitted changes you choose **Create checkpoint and start** or **Continue without**.
+- **Work mode**: if a command is blocked even though it is allowed (Claude Code's own safety checks: paths outside the working folder, a whole drive as the working folder, protected folders), Council shows the reason instead of repeating the same approval card; use a project folder (e.g. `D:\VQC`) rather than a whole drive. The approval card offers **🧰 Allow all dev commands / file copy/move and run again** when the blocked command belongs to one of those groups, so you get asked less next time. When a command or MCP tool is blocked, Claude **pauses right there** (⏸, nothing after it runs) and a 🛡 card appears — **Allow once and run again** / **Always allow and run again** resumes the same Claude session from that step (also for the executor step in Discussion + Work, without rerunning the discussion). Approve soon: within about an hour the earlier history is read from cache. Time limit: Claude keeps going while it reports progress; it stops after 15 minutes with no progress or after the total cap (60 minutes by default; 2/3/6 hours or no cap in ⚙ Settings), and **↪ Continue** resumes the same session (work is not thrown away). Manage the allowlist with **🛡** next to the folder. In a Git repository you can review changes and **✅ Commit** or **↩ Revert**; with uncommitted changes you choose **Create checkpoint and start** or **Continue without**.
 - **⚙ Settings → Default features** turns Images, Web search, Claude MCP and GPT MCP on/off (all on by default, like the GPT/Claude apps; 🔌 Manage MCP tools is there too), **Run: Claude / Run: GPT** in Discussion + Work; pin model versions in ⚙ Settings → Advanced
 - **⤓ MD** downloads one answer; **Chat_md** downloads the whole chat; **■ Stop** (or Esc) stops generating
 - **📁 Per-chat working folder**: the working folder and additional folders are remembered per chat. New chats start empty; the working-folder box suggests recently used folders.
