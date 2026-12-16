@@ -20,6 +20,8 @@ if "CAPACITY_ONCE" in p:
     if not os.path.exists(mark):
         open(mark, "w").write("1"); sys.stderr.write("ERROR: Selected model is at capacity. Please try a different model."); sys.exit(1)
 if "CAPACITY_ALWAYS" in p: sys.stderr.write("ERROR: Selected model is at capacity. Please try a different model."); sys.exit(1)
+if "USAGE_LIMIT" in p and "gpt-6-luna" not in sys.argv:
+    sys.stderr.write("ERROR: You've hit your usage limit. Upgrade to Pro or try again at 7:28 PM."); sys.exit(1)
 if "FAILGPT" in p: sys.stderr.write("fake codex error"); sys.exit(3)
 if "EDIT_FILE" in p and "workspace-write" in sys.argv:
     open("gpt_new.txt","w").write("GPT가 만든 파일\n")

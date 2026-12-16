@@ -720,6 +720,26 @@ ev = post("/api/chat", {"question":"CAPACITY_ALWAYS 질문","conversation_id":cc
 err = next((e["text"] for e in ev if e["type"]=="error"), "")
 ok("일시적으로 붐벼" in err and "at capacity" in err, "capacity error explained")
 ok(_ccap.is_capacity_error("API Error: 529 {\"type\":\"overloaded_error\"}") and not _ccap.is_capacity_error("usage limit reached"), "capacity detection")
+# 🔁 GPT 사용 한도 → 예비 모델(gpt-6-luna)로 자동 전환 (Codex 앱처럼), 한도 중에는 바로 예비 모델부터
+w._gpt_limit.clear()
+ul = post("/api/conversations")["id"]
+ev = post("/api/chat", {"question":"USAGE_LIMIT 질문","conversation_id":ul,"target":"gpt"}, raw=True)
+types = [e["type"] for e in ev]; warn = " ".join(e.get("text","") for e in ev if e["type"]=="warning")
+ans = next((e for e in ev if e["type"]=="answer"), {})
+ok("answer" in types and "error" not in types and "gpt-6-luna" in warn and "19:28" in warn, f"usage limit → fallback model answered ({warn[:80]})")
+ok(w._gpt_limit.get("model")=="account default" and w._gpt_limit.get("until",0) > __import__("time").time(), "usage limit remembered until reset")
+calls = []
+ans2, used2, frm2 = w.gpt_with_fallback(lambda m: calls.append(m) or "ok", "account default", ["gpt-6-luna"], lambda m: None)
+ok(calls==["gpt-6-luna"] and used2=="gpt-6-luna" and frm2=="account default", "while limited, the fallback is used first")
+calls = []
+ok(w.gpt_with_fallback(lambda m: calls.append(m) or "ok", "gpt-x", ["gpt-6-luna"], lambda m: None)[1]=="gpt-x" and calls==["gpt-x"], "other models unaffected")
+w._gpt_limit.clear()
+r = post("/api/settings", {"gpt_fallback":"gpt-6-luna, gpt-5-mini"}); ok(r.get("gpt_fallback")==["gpt-6-luna","gpt-5-mini"], "fallback list saved")
+ok(post("/api/settings", {"gpt_fallback":"bad name;rm"})[0]==400, "fallback names validated")
+post("/api/settings", {"gpt_fallback":""})
+ev = post("/api/chat", {"question":"USAGE_LIMIT 질문2","conversation_id":ul,"target":"gpt"}, raw=True)
+ok(any(e["type"]=="error" for e in ev), "empty list = no automatic switching")
+post("/api/settings", {"gpt_fallback":["gpt-6-luna"]}); w._gpt_limit.clear()
 # 허용했는데도 Claude Code 가 막은 명령 → 같은 승인 카드 대신 이유 표시 (반복 방지)
 cb = post("/api/conversations")["id"]
 post("/api/chat", {"question":"BLOCK_ALWAYS: cp -r /d/VQC/program /d/VQC/_backup","conversation_id":cb,"target":"claude","mode":"work","workdir":str(cw),

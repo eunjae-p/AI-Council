@@ -2,7 +2,7 @@
 
 **🇰🇷 한국어** · [🇺🇸 English](#english)
 
-> **현재 버전: V0.31.3** (2026-11-27) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
+> **현재 버전: V0.31.4** (2026-12-16) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
 
 하나의 채팅 화면에서 질문마다 **GPT / Claude / 토론(Discussion)** 을 골라 답을 받는 로컬 멀티모델 채팅 앱입니다.
 각 PC에서 **구독 계정으로 로그인한 Codex CLI(GPT)와 Claude Code CLI(Claude)** 를 사용하며, API 키는 쓰지 않습니다.
@@ -11,11 +11,11 @@
 
 | 버전 | 날짜 | 주요 변경 |
 |---|---|---|
+| [V0.31.4](CHANGELOG.md#v0314-2026-12-16) | 12-16 | 🔁 **GPT 사용 한도 → 예비 모델 자동 전환** (공식 Codex 앱처럼) |
 | [V0.31.3](CHANGELOG.md#v0313-2026-12-16) | 12-16 | 모델 고정 목록에 Claude Fable 5.2 · GPT-6.2 Sol 추가 |
 | [V0.31.2](CHANGELOG.md#v0312-2026-12-16) | 12-16 | 🗂 **대화 목록을 프로젝트별로 묶어 보기** · ↕ 끌어서 순서 바꾸기·프로젝트 옮기기 |
 | [V0.31.1](CHANGELOG.md#v0311-2026-12-15) | 12-15 | 🔎 **모델이 직접 다른 대화 검색·읽기** (Council 기록 MCP, 읽기 전용) · Claude 데스크톱 앱 연결 |
 | [V0.31.0](CHANGELOG.md#v0310-2026-12-15) | 12-15 | 📁 **프로젝트**(지침·공유 메모) · 🔗 **다른 대화 참고** — 대화끼리 서로의 진행 상황을 앎 |
-| [V0.30.4](CHANGELOG.md#v0304-2026-12-10) | 12-10 | 📎 **긴 글 붙여넣기 → 자동 첨부**, 첨부 칩 눌러 크게 보기 |
 
 이전 버전은 [CHANGELOG.md](CHANGELOG.md)에서 볼 수 있습니다.
 
@@ -268,6 +268,7 @@ GitHub의 최신 버전을 받는 방법은 두 가지입니다. 대화 기록�
 
 **모델은 각 CLI 기본 동작 그대로** (V0.30.0 — 💰 절약 모드 없앰)
 - 모델: 계정 기본값(최신 모델). 특정 버전은 **⚙ 환경설정 → 고급 — 모델 고정**에서만.
+- 🔁 GPT 사용 한도에 닿으면 공식 Codex 앱처럼 **예비 모델(기본 `gpt-6-luna`)로 자동 전환**해 답하고, 한도가 풀리는 시각 이후 원래 모델로 돌아갑니다. 예비 모델 목록은 **⚙ 환경설정 → 고급**에서 (비우면 끔).
 - 생각(추론)·노력 수준: Council 이 아무 값도 넘기지 않아 Claude Code·Codex 의 기본값 그대로 (예: Claude Code 의 Opus 5.5 = medium).
 - 대화 맥락: GPT·Claude 앱처럼 넉넉히 — 최근 대화 원문 약 **12만 자**, 넘칠 때(약 15만 자)만 오래된 부분을 장기 요약 (최근 8만 자는 원문 유지).
 - 토론: 합의하면 3번, 쟁점이 있으면 쟁점만 2·3라운드 (자동).
@@ -391,7 +392,7 @@ ZIP 안의 `__MACOSX`·`.git`·`node_modules`, 폴더 밖을 가리키는 경로
 
 # 🇺🇸 AI Council (English)
 
-> **Current version: V0.31.3** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
+> **Current version: V0.31.4** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
 
 **Ask GPT, Claude, or both at once — from one local chat window, using the subscriptions you already pay for.**
 
@@ -422,7 +423,7 @@ It drives the official **Codex CLI (GPT)** and **Claude Code CLI (Claude)** sign
 - **📁 Projects · 🔗 Other chats** (like the Claude/GPT apps) — create projects (name, **instructions**, **shared notes**) from the project picker at the top left and move chats with the 📁 button. Chats in a project know each other's progress (recent asks, latest conclusion, working folder); chats without a project know your few most recent chats. In 🗂 All chats the list is **grouped by project** like the Claude app (collapse, 5 per project + See all); **drag** chats to reorder or onto another project to move them, and drag project names to reorder projects. Mention another chat's **title** and its content is looked up; say "other chat" and the history is searched. Turn it off per chat with **🔗 Other chats**. GPT and Claude also get read-only **🔎 Council history tools** (`search_chats`, `read_chat`, …) to look things up themselves, and ⚙ Settings can copy a config that connects the same tools to the **Claude desktop app**.
 - **📎 Long pastes become attachments; preview attachments** — pasting more than 4,000 characters (or 80 lines) into the input turns it into `Pasted text 1.txt`, like the apps. Click an attachment chip to view the image/video large or read the text (pasted text can be put back into the input)
 - **💾 Chat log location** — a small line at the bottom of each chat shows where it is saved (`data/conversations/<id>.jsonl`), with Copy and 📁 Show in folder
-- **💰 Token saving** — always on: the start of the recent-context window stays fixed so each prompt begins like the previous one and hits the CLIs' prompt cache (cached input counts much cheaper); older discussions keep only the conclusion; the final summary uses a short context; images are re-sent only when the question is about them. Every answer shows 🪙 tokens (new input / cached input / output), with daily totals at the bottom left. **Models run with their CLI defaults** (V0.30.0, Saver removed): account-default model, no effort/reasoning override, and app-like context (about 120k characters of recent messages; older parts are summarized only when it overflows). Pin a model in ⚙ Settings → Advanced.
+- **💰 Token saving** — always on: the start of the recent-context window stays fixed so each prompt begins like the previous one and hits the CLIs' prompt cache (cached input counts much cheaper); older discussions keep only the conclusion; the final summary uses a short context; images are re-sent only when the question is about them. Every answer shows 🪙 tokens (new input / cached input / output), with daily totals at the bottom left. **Models run with their CLI defaults** (V0.30.0, Saver removed): account-default model, no effort/reasoning override, and app-like context (about 120k characters of recent messages; older parts are summarized only when it overflows). Pin a model in ⚙ Settings → Advanced. **🔁 GPT usage limit → fallback model** (V0.31.4): like the official Codex app, when GPT hits its usage limit Council answers again with a fallback model (default `gpt-6-luna`, editable in ⚙ Settings → Advanced, empty = off) and returns to the original model after the reset time.
 - **🔁 Switching with the Claude desktop app** — 📄 prepares `CLAUDE.md` (template, or just appends the handoff rule); 📝 Handoff (on by default) appends request / status / changed files / session ID / result summary to `HANDOFF.md` in the working folder after each Work task (read-only questions are skipped; turn it off for folders a web server publishes); **🖥 Continue in Claude app** opens the session in the desktop app via `claude://resume?session=…` (undocumented link; fallback: `/resume` in the app or the copied `claude --resume <ID>`). Chat-mode answers and discussion conclusions get **🖥 Take to Claude app**: the question, conclusion (plus round-1 excerpts) and earlier context are copied as one document (also saved under `exports/handoff/`) to paste into a new chat in the desktop app. Back in Council, say "read the last entry of HANDOFF.md and continue".
 - **Conversation management** — auto titles, archive/trash, full-text search, long-conversation summaries, Markdown export per answer or per chat
 - **English / 한국어** — switch with the `EN` / `한국어` button; installer and update windows follow your OS language

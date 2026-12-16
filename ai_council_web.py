@@ -60,7 +60,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.31.3"
+VERSION = "0.31.4"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -129,6 +129,61 @@ def _cmd_denial(d: dict, cmd_allow: list[str] | None) -> dict:
     if d.get("reason"):
         out["reason"] = str(d["reason"])[:400]
     return out
+
+
+# 🔁 GPT 사용 한도 자동 전환 (Codex 대화형 화면이 하는 것을 Council 이 대신)
+_gpt_limit: dict = {}  # {"model": 한도에 닿은 모델, "until": 다시 시도할 시각(epoch), "until_text": "19:28"}
+_LIMIT_RE = re.compile(r"usage limit|usage_limit_reached|hit your (usage )?limit", re.I)
+
+
+def is_usage_limit(blob: str) -> bool:
+    return bool(_LIMIT_RE.search(blob or ""))
+
+
+def _limit_until(blob: str) -> tuple[float, str]:
+    """'try again at 7:28 PM' → (그 시각 epoch, '19:28'). 못 읽으면 30분 뒤."""
+    m = re.search(r"try again (?:at|after)\s+(\d{1,2}):(\d{2})\s*([AP]M)?", blob or "", re.I)
+    now = time.time()
+    if not m:
+        return now + 1800, ""
+    h, mi, ap = int(m.group(1)), int(m.group(2)), (m.group(3) or "").upper()
+    if ap == "PM" and h < 12:
+        h += 12
+    if ap == "AM" and h == 12:
+        h = 0
+    lt = time.localtime(now)
+    ts = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, h, mi, 0, 0, 0, -1))
+    if ts <= now:
+        ts += 86400
+    return ts, f"{h:02d}:{mi:02d}"
+
+
+def gpt_with_fallback(run, model: str, fallbacks: list[str], on_switch) -> tuple[str, str, str | None]:
+    """GPT 호출. 사용 한도 오류면 예비 모델로 차례로 다시 시도. (답, 실제로 쓴 모델, 바꾸기 전 모델 또는 None)."""
+    key = model or "account default"
+    with _busy_lock:
+        lim = dict(_gpt_limit) if _gpt_limit.get("model") == key and _gpt_limit.get("until", 0) > time.time() else {}
+    chain = [] if lim else [model]
+    chain += [m for m in fallbacks if m and m != model]
+    last: CliFailure | None = None
+    for i, m in enumerate(chain):
+        if m != model:
+            on_switch(m)
+        try:
+            ans = run(m)
+            return ans, m, (None if m == model else key)
+        except CliFailure as exc:
+            blob = f"{exc.stderr}\n{exc.stdout}\n{exc}"
+            if not is_usage_limit(blob):
+                raise
+            if m == model:
+                until, text = _limit_until(blob)
+                with _busy_lock:
+                    _gpt_limit.update(model=key, until=until, until_text=text)
+            last = exc
+    if last is None:  # 원래 모델이 한도 중이고 예비 모델이 없을 때
+        return run(model), model, None
+    raise last
 
 
 def model_label(name: str, model: str) -> str:
@@ -572,6 +627,8 @@ class Handler(BaseHTTPRequestHandler):
                     settings.set_window_mode(str(body.get("window_mode") or ""))
                 if "features" in body:
                     settings.set_features(body.get("features"))
+                if "gpt_fallback" in body:
+                    settings.set_gpt_fallback(body.get("gpt_fallback"))
                 self.send_json(settings.state())
             elif path == "/api/shortcuts":  # 🖥 실행 바로가기 만들기 (Windows: 바탕화면·시작 메뉴, Mac: 응용 프로그램)
                 try:
@@ -1062,12 +1119,22 @@ class Handler(BaseHTTPRequestHandler):
             img_watch = discussion and which == "gpt" and call_mode not in ("work", "edit")  # 토론·작성(초안→검토) 모두
             img_before = council_image.snapshot(council_image.codex_image_dir()) if img_watch else None
             try:
-                answer = call_model(which, model, prompt, call_mode, wd or workdir, timeout=timeout, info=run_info, cancel=token,
-                                    images=images, image_dir=image_dir, web=web,
-                                    mcp_allow=mcp_allow if which == "claude" else None, cmd_allow=cmd_allow,
-                                    codex_mcp=mcp_gpt and which == "gpt", resume=resume if which == "claude" else None,
-                                    full_access=fa, mcp_ask=mcp_ask if fa else None, settings_dir=store.data_dir,
-                                    extra_dirs=getattr(self, "extra_dirs", None) if call_mode in ("work", "edit", "read") else None)
+                def _run(m: str) -> str:
+                    return call_model(which, m, prompt, call_mode, wd or workdir, timeout=timeout, info=run_info, cancel=token,
+                                      images=images, image_dir=image_dir, web=web,
+                                      mcp_allow=mcp_allow if which == "claude" else None, cmd_allow=cmd_allow,
+                                      codex_mcp=mcp_gpt and which == "gpt", resume=resume if which == "claude" else None,
+                                      full_access=fa, mcp_ask=mcp_ask if fa else None, settings_dir=store.data_dir,
+                                      extra_dirs=getattr(self, "extra_dirs", None) if call_mode in ("work", "edit", "read") else None)
+                fallback_from = None
+                if which == "gpt":
+                    # 🔁 Codex 앱처럼: 사용 한도에 닿으면 예비 모델로 자동 전환 (한도가 풀릴 때까지는 바로 예비 모델부터)
+                    answer, used, fallback_from = gpt_with_fallback(_run, model, settings.gpt_fallback(),
+                                                                   lambda m: self.emit("stage", text=f"GPT 사용 한도 도달 → {m} 로 자동 전환해 다시 답하는 중"))
+                    if fallback_from is not None:
+                        model = used
+                else:
+                    answer = _run(model)
             except Cancelled:
                 raise
             except CliFailure as exc:
@@ -1075,6 +1142,10 @@ class Handler(BaseHTTPRequestHandler):
                     council_versions.mark_expired(name)  # 왼쪽 아래에 '로그인 필요 · 로그인하기' 표시
                 raise
             council_versions.clear_expired(name)
+            if which == "gpt" and fallback_from is not None:
+                until = _gpt_limit.get("until_text") or ""
+                self.emit("warning", text=f"GPT 사용 한도에 도달해 {model} 로 자동 전환해 답했습니다"
+                          + (f" (원래 모델은 {until} 이후 다시 사용)" if until else "") + ".")
             real = actual_model(which, run_info)
             tokens = token_usage(which, run_info)
             cli_state.record(which, model, real, tokens.get("total", 0))

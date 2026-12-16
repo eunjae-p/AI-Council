@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import re
 import os
 import sys
 import threading
@@ -55,6 +56,31 @@ class Settings:
             data["window_mode"] = "browser" if value == "browser" else "app"
             self._save(data)
 
+    GPT_FALLBACK_DEFAULT = ["gpt-6-luna"]
+
+    def gpt_fallback(self) -> list[str]:
+        """🔁 GPT 사용 한도에 닿았을 때 차례로 바꿔 쓸 예비 모델 (Codex 앱처럼 자동 전환). 빈 목록 = 끔."""
+        saved = self._load().get("gpt_fallback")
+        if not isinstance(saved, list):
+            return list(self.GPT_FALLBACK_DEFAULT)
+        return [str(x).strip() for x in saved if str(x).strip()][:5]
+
+    def set_gpt_fallback(self, value: object) -> None:
+        items = value.split(",") if isinstance(value, str) else value
+        if not isinstance(items, list):
+            raise ValueError("예비 모델 목록 형식이 올바르지 않습니다.")
+        clean = []
+        for x in items:
+            x = str(x).strip()
+            if x and re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", x) and x not in clean:
+                clean.append(x)
+            elif x:
+                raise ValueError("예비 모델 이름에는 영문·숫자·.-_: 만 쓸 수 있습니다.")
+        with _lock:
+            data = self._load()
+            data["gpt_fallback"] = clean[:5]
+            self._save(data)
+
     FEATURES = ("image", "web", "mcp_claude", "mcp_gpt")
 
     def features(self) -> dict:
@@ -79,7 +105,7 @@ class Settings:
         custom = str(self._load().get("image_dir") or "").strip()
         exe = find_app_browser()
         return {"image_dir": custom or str(default_image_dir()), "image_dir_default": str(default_image_dir()),
-                "image_dir_custom": bool(custom), "window_mode": self.window_mode(), "features": self.features(),
+                "image_dir_custom": bool(custom), "window_mode": self.window_mode(), "features": self.features(), "gpt_fallback": self.gpt_fallback(),
                 "app_browser": Path(exe).stem if exe else "",
                 "shortcuts_supported": os.name == "nt" or sys.platform == "darwin"}
 
