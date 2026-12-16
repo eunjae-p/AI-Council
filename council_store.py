@@ -136,6 +136,43 @@ class ConversationStore:
                     items.append(item)
         return items
 
+    def visible_messages(self, conversation_id: str, trash: bool = False) -> list[dict]:
+        """화면·검색·내보내기용: 🗑 지운 메시지(메타 'hidden')를 뺀 목록. 원문 JSONL 은 그대로 둔다 (추가만 함 규칙)."""
+        items = self.load_messages(conversation_id, trash)
+        hidden = set(self.get_meta(conversation_id, trash).get("hidden") or [])
+        return [i for i in items if i.get("id") not in hidden] if hidden else items
+
+    def error_ids(self, items: list[dict], only: str | None = None) -> list[str]:
+        """오류 기록 id 와, 답이 하나도 없이 오류로만 끝난 질문 id. only = 그 오류 하나만."""
+        out: list[str] = []
+        for n, item in enumerate(items):
+            if item.get("role") != "error" or not item.get("id") or (only and item.get("id") != only):
+                continue
+            out.append(item["id"])
+            q = item.get("failed_message_id")
+            qi = next((k for k, x in enumerate(items) if x.get("id") == q and x.get("role") == "user"), None)
+            if qi is None:
+                continue
+            nxt = next((k for k in range(qi + 1, len(items)) if items[k].get("role") == "user"), len(items))
+            if all(items[k].get("role") == "error" for k in range(qi + 1, nxt)) and q not in out:
+                out.append(q)
+        return out
+
+    def hide_errors(self, conversation_id: str, only: str | None = None) -> int:
+        """🗑 오류 기록(과 오류로만 끝난 질문)을 화면에서 지움. 원문은 지우지 않고 메타에 숨김 표시만 추가."""
+        with self.lock:
+            if not self.exists(conversation_id):
+                raise ValueError("대화를 찾을 수 없습니다.")
+            meta = self.get_meta(conversation_id)
+            hidden = list(meta.get("hidden") or [])
+            items = [i for i in self.load_messages(conversation_id) if i.get("id") not in set(hidden)]
+            new = [x for x in self.error_ids(items, only) if x not in hidden]
+            if new:
+                meta["hidden"] = hidden + new
+                meta["message_count"] = len(items) - len(new)
+                self._write_meta(conversation_id, meta)
+            return len(new)
+
     def append_message(self, conversation_id: str, role: str, content: str, model: str = "", **extra: object) -> dict:
         with self.lock:
             jsonl, _ = self._paths(conversation_id)
@@ -293,7 +330,7 @@ class ConversationStore:
         if not self.exists(conversation_id):
             raise ValueError("대화를 찾을 수 없습니다.")
         meta = self.get_meta(conversation_id)
-        items = self.load_messages(conversation_id)
+        items = self.visible_messages(conversation_id)
         if meta.get("message_count") != len(items):
             meta = self.update_meta(conversation_id, message_count=len(items))
         return {"meta": self._public_meta(meta), "items": items,
@@ -391,7 +428,7 @@ class ConversationStore:
             title = meta["title"]
             title_hit = needle in title.casefold()
             hits = 0
-            for index, item in enumerate(self.load_messages(meta["id"])):
+            for index, item in enumerate(self.visible_messages(meta["id"])):
                 if item.get("role") == "error":
                     continue
                 content = str(item.get("content", ""))

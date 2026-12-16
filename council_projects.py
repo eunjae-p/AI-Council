@@ -130,7 +130,7 @@ def backfill(store, conversation_id: str, meta: dict) -> dict:
     if "recent_q" in meta:
         return meta
     tmp: dict = {}
-    for item in store.load_messages(conversation_id)[-60:]:
+    for item in store.visible_messages(conversation_id)[-60:]:
         note_message(tmp, item)
     tmp.setdefault("recent_q", [])
     try:
@@ -194,7 +194,7 @@ def _excerpt(store, cid: str, budget: int) -> str:
         parts.append("Summary: " + _clip(meta["summary"], budget // 3))
     tail = []
     used = sum(len(p) for p in parts)
-    for item in reversed(store.load_messages(cid)):
+    for item in reversed(store.visible_messages(cid)):
         if item.get("role") not in ("user", "assistant"):
             continue
         who = "user" if item["role"] == "user" else str(item.get("model") or "assistant")

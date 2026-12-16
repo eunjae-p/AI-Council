@@ -105,7 +105,7 @@ class History:
             full = self.store.get_meta(m["id"])
             if "recent_q" not in full:
                 tmp: dict = {}
-                for item in self.store.load_messages(m["id"])[-60:]:
+                for item in self.store.visible_messages(m["id"])[-60:]:
                     cp.note_message(tmp, item)
                 full = {**full, **tmp}
             tag = " (this chat)" if m["id"] == self.current else ""
@@ -137,7 +137,7 @@ class History:
         if not self.store.exists(cid):
             raise ValueError("Chat not found (it may be in the trash).")
         meta = self.store.get_meta(cid)
-        items = self.store.load_messages(cid)
+        items = self.store.visible_messages(cid)
         budget = max(1000, min(int(args.get("max_chars") or 12000), 40000))
         around = args.get("around")
         head = [f"Chat \"{meta.get('title')}\" [{cid}]" + (" (this chat)" if cid == self.current else "")

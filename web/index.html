@@ -376,7 +376,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.31.5'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.31.6'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -581,6 +581,9 @@ function msgEl(item, index) {
   head.append(el('span', 'sp'), el('span', '', fmt(item.time)));
   if (w !== 'user') {
     const c = el('button', 'ghost small', T('복사', 'Copy')); c.onclick = () => copyText(item.content); head.append(c);
+    if (w === '오류' && item.id) { const x = el('button', 'ghost small', T('🗑 지우기', '🗑 Delete'));
+      x.title = T('이 오류 기록을 지웁니다 (답 없이 오류로만 끝난 질문도 함께). 원문 기록 파일은 그대로 둡니다.', 'Deletes this error (and the question if it got no answer). The raw log file is kept.');
+      x.onclick = () => deleteErrors(item.id); head.append(x); }
     if (w !== '오류') { const d = el('button', 'ghost small', '⤓ MD'); d.title = T('이 답변만 Markdown 파일로 내려받기', 'Download only this answer as Markdown'); d.onclick = () => downloadAnswer(item, index); head.append(d); }
   }
   const body = el('div', 'content'); if (item.card) renderCard(body, item.card); else renderText(body, item.content === '…' ? '' : item.content);
@@ -960,7 +963,18 @@ function renderThread() {
     } else answersOnly.forEach(([x, idx]) => box.append(msgEl(x, idx)));
     edits.forEach(([x]) => box.append(editCard(x)));
   }
+  const errs = (S.items || []).filter(x => x.role === 'error').length;
+  if (errs > 1) { const row = el('div', 'logpath'), b = el('button', 'lpbtn', T(`🗑 이 대화의 오류 기록 ${errs}개 모두 지우기`, `🗑 Delete all ${errs} errors in this chat`));
+    b.onclick = () => deleteErrors(''); row.append(b); box.append(row); }
   if (S.logPath) box.append(logPathEl());
+}
+// 🗑 오류 기록 지우기 (id 없으면 이 대화의 오류 전부). 서버는 원문을 지우지 않고 화면·검색에서만 뺀다.
+async function deleteErrors(id) {
+  if (S.running) return toast(T('답변 생성 중에는 지울 수 없습니다', 'Cannot delete while an answer is being generated'), true);
+  if (!id && !confirm(T('이 대화의 오류 기록을 모두 지울까요? (답 없이 오류로만 끝난 질문도 함께 지워집니다)', 'Delete all errors in this chat? (Questions that only got an error are removed too)'))) return;
+  try { const r = await api('/api/conversation/errors/delete', { conversation_id: S.current, message_id: id });
+    S.meta = r.detail.meta; S.items = r.detail.items; renderThread(); renderList && renderList();
+    toast(T(`${r.removed}개를 지웠습니다`, `Deleted ${r.removed}`)); } catch (e) { toast(e.message, true); }
 }
 // 💾 맨 아래 작은 줄: 이 대화가 저장된 파일 경로 (복사 · 탐색기에서 보기)
 function logPathEl() {

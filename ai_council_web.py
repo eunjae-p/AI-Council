@@ -60,7 +60,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.31.5"
+VERSION = "0.31.6"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -132,7 +132,7 @@ def _cmd_denial(d: dict, cmd_allow: list[str] | None) -> dict:
 
 
 # 🔁 GPT 사용 한도 자동 전환 (Codex 대화형 화면이 하는 것을 Council 이 대신)
-_gpt_limit: dict = {}  # {"model": 한도에 닿은 모델, "until": 다시 시도할 시각(epoch), "until_text": "19:28"}
+_gpt_limit: dict = {}  # 모델별 사용 한도 기억 {모델: {"until": 다시 시도할 시각(epoch), "until_text": "19:28"}}
 _LIMIT_RE = re.compile(r"usage limit|usage_limit_reached|hit your (usage )?limit", re.I)
 
 
@@ -158,15 +158,23 @@ def _limit_until(blob: str) -> tuple[float, str]:
     return ts, f"{h:02d}:{mi:02d}"
 
 
-def gpt_with_fallback(run, model: str, fallbacks: list[str], on_switch) -> tuple[str, str, str | None]:
-    """GPT 호출. 사용 한도 오류면 예비 모델로 차례로 다시 시도. (답, 실제로 쓴 모델, 바꾸기 전 모델 또는 None)."""
-    key = model or "account default"
+def gpt_limited(model: str) -> dict:
+    """그 모델이 지금 사용 한도 중이면 {"until", "until_text"}, 아니면 {}. 지난 기록은 지운다."""
+    key = model or ACCOUNT_DEFAULT
     with _busy_lock:
-        lim = dict(_gpt_limit) if _gpt_limit.get("model") == key and _gpt_limit.get("until", 0) > time.time() else {}
-    chain = [] if lim else [model]
-    chain += [m for m in fallbacks if m and m != model]
+        for k in [k for k, v in _gpt_limit.items() if v.get("until", 0) <= time.time()]:
+            _gpt_limit.pop(k, None)
+        return dict(_gpt_limit.get(key) or {})
+
+
+def gpt_with_fallback(run, model: str, fallbacks: list[str], on_switch) -> tuple[str, str, str | None]:
+    """GPT 호출. 사용 한도 오류면 예비 모델로 차례로 다시 시도 (Codex 앱처럼). (답, 실제로 쓴 모델, 바꾸기 전 모델 또는 None).
+    한도에 닿은 모델은 모델별로 풀리는 시각까지 기억해 다시 부르지 않고, 모두 한도 중이면 GPT 를 부르지 않고 바로 알린다."""
+    key = model or ACCOUNT_DEFAULT
+    chain = [model] + [m for m in fallbacks if m and m != model and m != key]
+    todo = [m for m in chain if not gpt_limited(m)]
     last: CliFailure | None = None
-    for i, m in enumerate(chain):
+    for m in todo:
         if m != model:
             on_switch(m)
         try:
@@ -176,14 +184,21 @@ def gpt_with_fallback(run, model: str, fallbacks: list[str], on_switch) -> tuple
             blob = f"{exc.stderr}\n{exc.stdout}\n{exc}"
             if not is_usage_limit(blob):
                 raise
-            if m == model:
-                until, text = _limit_until(blob)
-                with _busy_lock:
-                    _gpt_limit.update(model=key, until=until, until_text=text)
+            until, text = _limit_until(blob)
+            with _busy_lock:
+                _gpt_limit[m or ACCOUNT_DEFAULT] = {"until": until, "until_text": text}
             last = exc
-    if last is None:  # 원래 모델이 한도 중이고 예비 모델이 없을 때
-        return run(model), model, None
-    raise last
+    names = ", ".join(m or ACCOUNT_DEFAULT for m in chain)
+    lims = [gpt_limited(m) for m in chain]
+    soon = min((x for x in lims if x), key=lambda x: x.get("until", 0), default={})
+    when = soon.get("until_text") or ""
+    if last is None:  # 모두 이미 한도 중 → 헛호출 없이 바로 안내
+        msg = (f"GPT 사용 한도: {names} 모두 한도 중이라 GPT 를 부르지 않았습니다. {when} 이후 다시 보내거나 대상을 Claude 로 바꾸세요."
+               if when else f"GPT 사용 한도: {names} 모두 한도 중이라 GPT 를 부르지 않았습니다. 잠시 뒤 다시 보내거나 대상을 Claude 로 바꾸세요.")
+        raise CliFailure("codex", msg)
+    msg = (f"GPT 사용 한도: {names} 모두 한도에 도달했습니다 ({when} 이후 다시 사용 가능)."
+           if when else f"GPT 사용 한도: {names} 모두 한도에 도달했습니다.")
+    raise CliFailure("codex", msg, last.stdout, last.stderr)
 
 
 def model_label(name: str, model: str) -> str:
@@ -638,7 +653,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"paths": made})
             elif path == "/api/folder/open":
                 # 🎨 이미지 저장 폴더를 탐색기로 연다 (대화 기록에 저장된 폴더만)
-                items = store.load_messages(cid())
+                items = store.visible_messages(cid())  # 화면 순서(지운 오류 제외)의 번호
                 idx = int(body.get("index", -1))
                 saved = str(items[idx].get("save_dir") or "") if 0 <= idx < len(items) else ""
                 folder = Path(saved) if saved else None
@@ -756,6 +771,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"meta": store._public_meta(meta)})
             elif path == "/api/conversation/rename":
                 self.send_json({"meta": store.rename(cid(), str(body.get("title", "")))})
+            elif path == "/api/conversation/errors/delete":
+                # 🗑 오류 기록(과 오류로만 끝난 질문)을 화면에서 지우기 — 원문 JSONL 은 그대로, 메타에 숨김 표시
+                conversation_id = cid()
+                self.ensure_idle(conversation_id)
+                n = store.hide_errors(conversation_id, str(body.get("message_id") or "") or None)
+                self.send_json({"removed": n, "detail": store.detail(conversation_id)})
             elif path == "/api/conversation/archive":
                 self.send_json({"meta": store.set_archived(cid(), bool(body.get("archived", True)))})
             elif path == "/api/conversation/delete":
@@ -1143,7 +1164,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise
             council_versions.clear_expired(name)
             if which == "gpt" and fallback_from is not None:
-                until = _gpt_limit.get("until_text") or ""
+                until = gpt_limited(fallback_from).get("until_text") or ""
                 self.emit("warning", text=f"GPT 사용 한도에 도달해 {model} 로 자동 전환해 답했습니다"
                           + (f" (원래 모델은 {until} 이후 다시 사용)" if until else "") + ".")
             real = actual_model(which, run_info)

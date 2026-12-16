@@ -727,7 +727,7 @@ ev = post("/api/chat", {"question":"USAGE_LIMIT 질문","conversation_id":ul,"ta
 types = [e["type"] for e in ev]; warn = " ".join(e.get("text","") for e in ev if e["type"]=="warning")
 ans = next((e for e in ev if e["type"]=="answer"), {})
 ok("answer" in types and "error" not in types and "gpt-6-luna" in warn and "19:28" in warn, f"usage limit → fallback model answered ({warn[:80]})")
-ok(w._gpt_limit.get("model")=="account default" and w._gpt_limit.get("until",0) > __import__("time").time(), "usage limit remembered until reset")
+ok(w.gpt_limited("account default").get("until_text")=="19:28" and w.gpt_limited("gpt-reserve") and not w.gpt_limited("gpt-6-luna"), "usage limit remembered per model until reset")
 ok(w.settings.gpt_fallback()[0] in ("gpt-reserve","gpt-6-luna"), "default fallback starts with Luna Reserve")
 calls = []
 ans2, used2, frm2 = w.gpt_with_fallback(lambda m: calls.append(m) or "ok", "account default", ["gpt-6-luna"], lambda m: None)
@@ -740,7 +740,32 @@ ok(post("/api/settings", {"gpt_fallback":"bad name;rm"})[0]==400, "fallback name
 post("/api/settings", {"gpt_fallback":""})
 ev = post("/api/chat", {"question":"USAGE_LIMIT 질문2","conversation_id":ul,"target":"gpt"}, raw=True)
 ok(any(e["type"]=="error" for e in ev), "empty list = no automatic switching")
-post("/api/settings", {"gpt_fallback":["gpt-6-luna"]}); w._gpt_limit.clear()
+w._gpt_limit.clear()
+# 예비 모델까지 모두 한도 → 시도한 모델을 모두 적은 안내, 그 뒤로는 GPT 를 부르지 않고 바로 안내
+post("/api/settings", {"gpt_fallback":["gpt-reserve"]})
+ev = post("/api/chat", {"question":"USAGE_LIMIT 질문3","conversation_id":ul,"target":"gpt"}, raw=True)
+err = next((e["text"] for e in ev if e["type"]=="error"), "")
+ok("account default, gpt-reserve 모두 한도에 도달했습니다 (19:28 이후" in err, f"all limited: tried models listed ({err[:90]})")
+calls = []
+try: w.gpt_with_fallback(lambda m: calls.append(m) or "ok", "account default", ["gpt-reserve"], lambda m: None); e2 = ""
+except w.CliFailure as exc: e2 = str(exc)
+ok(calls==[] and "부르지 않았습니다" in e2 and "19:28" in e2, "while everything is limited, GPT is not called at all")
+ok("all still limited" in __import__("council_i18n").tr(e2), "all-limited message translated")
+w._gpt_limit.clear(); post("/api/settings", {"gpt_fallback":["gpt-6-luna"]})
+# 🗑 오류 기록 지우기: 오류 + 답 없이 오류로만 끝난 질문을 화면·검색에서 뺌, 원문 JSONL 은 그대로 (추가만 함)
+d = get("/api/conversation?id=" + ul); errs_ = [x for x in d["items"] if x["role"]=="error"]
+raw_lines = (pathlib.Path(d["log_path"])).read_text(encoding="utf-8").count("\n")
+ok(len(errs_) >= 2, f"chat has errors ({len(errs_)})")
+r = post("/api/conversation/errors/delete", {"conversation_id":ul, "message_id":errs_[0]["id"]})
+ids = {x["id"] for x in r["detail"]["items"]}
+ok(r["removed"]==2 and errs_[0]["id"] not in ids and errs_[0]["failed_message_id"] not in ids and errs_[1]["id"] in ids, "one error + its unanswered question removed")
+ok(any(x["role"]=="user" and "USAGE_LIMIT 질문" == x["content"] for x in r["detail"]["items"]), "answered question kept")
+r = post("/api/conversation/errors/delete", {"conversation_id":ul})
+ok(r["removed"] >= 2 and not any(x["role"]=="error" for x in r["detail"]["items"]), "delete all errors in a chat")
+ok(pathlib.Path(d["log_path"]).read_text(encoding="utf-8").count("\n")==raw_lines, "raw JSONL untouched")
+ok(not any(h["conversation_id"]==ul for h in get("/api/search?q=" + urllib.parse.quote("USAGE_LIMIT 질문2"))["items"]), "deleted question not in search")
+ok(post("/api/conversation/errors/delete", {"conversation_id":ul})["removed"]==0, "nothing left to delete")
+ok("deleteErrors(" in html_ and "/api/conversation/errors/delete" in html_, "UI: delete error buttons")
 # 허용했는데도 Claude Code 가 막은 명령 → 같은 승인 카드 대신 이유 표시 (반복 방지)
 cb = post("/api/conversations")["id"]
 post("/api/chat", {"question":"BLOCK_ALWAYS: cp -r /d/VQC/program /d/VQC/_backup","conversation_id":cb,"target":"claude","mode":"work","workdir":str(cw),
