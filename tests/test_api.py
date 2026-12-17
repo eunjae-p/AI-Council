@@ -15,6 +15,7 @@ os.environ["PATH"] = str(HERE/"fake_bin") + os.pathsep + os.environ["PATH"]
 os.environ["T"] = str(tmp)
 sys.path.insert(0, str(ROOT))
 import ai_council_web as w
+_real_reveal, _real_open = w.reveal_file, w.open_folder
 from council_debate import classify as debate_cls
 import council_context as cc
 from http.server import ThreadingHTTPServer
@@ -771,6 +772,18 @@ ok(pathlib.Path(d["log_path"]).read_text(encoding="utf-8").count("\n")==raw_line
 ok(not any(h["conversation_id"]==ul for h in get("/api/search?q=" + urllib.parse.quote("USAGE_LIMIT 질문2"))["items"]), "deleted question not in search")
 ok(post("/api/conversation/errors/delete", {"conversation_id":ul})["removed"]==0, "nothing left to delete")
 ok("deleteErrors(" in html_ and "/api/conversation/errors/delete" in html_, "UI: delete error buttons")
+# 📂 답변 속 PC 경로: 폴더 열기 (파일은 선택만), 없으면 가까운 상위 폴더, 없는 드라이브는 오류
+_opened = []
+w.reveal_file = lambda p: _opened.append(("file", str(p))) or True
+w.open_folder = lambda p: _opened.append(("dir", str(p))) or True
+(cw/"made.json").write_text("{}", encoding="utf-8")
+r = post("/api/reveal", {"path": str(cw/"made.json")}); ok(r["opened"] and not r["fallback"] and _opened[-1]==("file", str(cw/"made.json")), "reveal: file is selected in its folder")
+r = post("/api/reveal", {"path": "`" + str(cw) + "`"}); ok(_opened[-1]==("dir", str(cw)), "reveal: folder opened")
+r = post("/api/reveal", {"path": str(cw/"not_yet"/"x.png")}); ok(r["fallback"] and _opened[-1]==("dir", str(cw)), "reveal: missing file → nearest existing folder")
+ok(post("/api/reveal", {"path": "a\nb"})[0]==400, "reveal: bad path rejected")
+ok(str(w.local_path("~/x")).startswith(os.path.expanduser("~")), "reveal: ~ expanded")
+w.reveal_file, w.open_folder = _real_reveal, _real_open
+ok("pathChip(" in html_ and "/api/reveal" in html_ and "isLocalPath(" in html_, "UI: path chips with copy/open")
 # ↪ 진행 중 끼어들기: Claude 단독 = 진행 중인 작업에 바로 전달 (stream-json 입력), 그 밖에는 대기열(queue), 끝났으면 idle
 ij = post("/api/conversations")["id"]
 _ij = {}

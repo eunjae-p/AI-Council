@@ -60,7 +60,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.31.8"
+VERSION = "0.31.9"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -89,6 +89,33 @@ def reveal_file(path: Path) -> bool:
         subprocess.Popen(["open", "-R", str(path)])
         return True
     return False
+
+
+def local_path(text: str) -> Path:
+    """답변 속 경로 표기를 이 PC 의 경로로: Git Bash 의 /d/폴더 → D:\\폴더 (Windows), ~ 는 홈 폴더."""
+    t = str(text or "").strip().strip('"\'`')
+    if not t or len(t) > 1000 or "\n" in t or "\x00" in t:
+        raise ValueError("경로가 올바르지 않습니다.")
+    m = re.match(r"^/([a-zA-Z])/(.*)$", t)
+    if os.name == "nt" and m:
+        t = f"{m.group(1).upper()}:\\" + m.group(2).replace("/", "\\")
+    path = Path(os.path.expanduser(t))
+    if not path.is_absolute():
+        raise ValueError("경로가 올바르지 않습니다.")
+    return path
+
+
+def reveal_path(text: str) -> dict:
+    """📂 답변에 나온 경로의 폴더를 연다: 파일이면 그 파일을 선택해, 폴더면 그 폴더를, 없으면 가장 가까운 있는 상위 폴더.
+    파일을 실행하지는 않는다 (탐색기 /select 와 폴더 열기만)."""
+    path = local_path(text)
+    target, fallback = path, False
+    while not target.exists():
+        if target.parent == target:
+            raise ValueError(f"경로를 찾을 수 없습니다: {path}")
+        target, fallback = target.parent, True
+    opened = reveal_file(target) if target.is_file() else open_folder(target)
+    return {"opened": opened, "path": str(target), "fallback": fallback}
 
 
 def open_folder(folder: Path) -> bool:
@@ -667,6 +694,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/conversation/reveal":  # 💾 이 대화 기록 파일을 탐색기에서 보여 주기
                 log = Path(store.detail(cid())["log_path"])
                 self.send_json({"opened": reveal_file(log), "path": str(log)})
+            elif path == "/api/reveal":  # 📂 답변 속 PC 경로의 폴더 열기 (파일은 선택만, 실행하지 않음)
+                self.send_json(reveal_path(str(body.get("path", ""))))
             elif path == "/api/settings/open":  # ⚙ 환경설정의 이미지 저장 폴더 열기
                 folder = settings.image_dir()
                 self.send_json({"opened": open_folder(folder), "path": str(folder)})

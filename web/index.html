@@ -183,6 +183,9 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 @keyframes spin{to{transform:rotate(360deg)}}
 .inline-err{border:1px solid var(--err-line);background:var(--err-bg);color:var(--err-text);border-radius:12px;padding:10px 14px;white-space:pre-wrap;font-size:13.5px}
 .inline-warn{border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn-text);border-radius:12px;padding:10px 14px;white-space:pre-wrap;font-size:13.5px}
+.pathchip { display:inline }
+.pathchip code { overflow-wrap:anywhere } .pathchip .pbtn { border:0; background:transparent; cursor:pointer; padding:0 2px; margin-left:2px; font-size:12px; opacity:.6; line-height:1; vertical-align:baseline }
+.pathchip .pbtn:hover { opacity:1 }
 .queuebox { margin:8px 0 4px; padding:8px 10px; border:1px dashed var(--line, #444); border-radius:10px; font-size:13px; opacity:.9 }
 .queuebox .qhead { font-weight:600; margin-bottom:4px } .queuebox .qitem { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:2px 0 }
 .queuebox .qitem span { white-space:pre-wrap; overflow-wrap:anywhere }
@@ -379,7 +382,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.31.8'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.31.9'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -422,7 +425,7 @@ function renderInline(parent, text) {
     if (!m) { parent.append(document.createTextNode(rest)); break; }
     if (m.index) parent.append(document.createTextNode(rest.slice(0, m.index)));
     const t = m[0];
-    if (t[0] === '`') parent.append(el('code', '', t.slice(1, -1)));
+    if (t[0] === '`') { const c = t.slice(1, -1); parent.append(isLocalPath(c) ? pathChip(c) : el('code', '', c)); }
     else if (t.startsWith('**') || t.startsWith('__')) { const b = el('strong'); renderInline(b, t.slice(2, -2)); parent.append(b); }
     else if (t.startsWith('~~')) { const d = el('del'); renderInline(d, t.slice(2, -2)); parent.append(d); }
     else if ((t[0] === '[' || t[0] === '!') && !/\]\(https?:/.test(t)) {  // 🖼 답변 속 로컬 이미지 경로 링크 → Council 이 열어 보여 줌 (Codex 생성 폴더·이미지 저장 폴더)
@@ -437,6 +440,26 @@ function renderInline(parent, text) {
     rest = rest.slice(m.index + t.length);
   }
 }
+// 📂 답변 속 PC 경로 (`D:\폴더\파일`, `/d/폴더`, `C:/…`, `\\서버\공유`, Mac `/Users/…`): 📋 복사 · 📂 폴더 열기
+const PATH_RE = /^(?:[A-Za-z]:[\\/]|\\\\[^\\\s]+\\|\/[a-zA-Z]\/(?=[^\s])|\/(?:Users|Volumes|home|mnt)\/|~\/)[^\n<>"|?*]*$/;
+function isLocalPath(t) { t = String(t || '').trim(); return t.length > 3 && t.length < 400 && PATH_RE.test(t) && !/\s(-{1,2}\w|&&|\|\|)/.test(t); }
+function winPath(t) {  // Git Bash 표기(/d/AI Blender/…)는 Windows 에서 D:\AI Blender\… 로 (탐색기·주소창에 바로 붙여 넣기)
+  t = String(t).trim(); const m = t.match(/^\/([a-zA-Z])\/(.*)$/);
+  if (/Win/i.test(navigator.platform || navigator.userAgent)) { if (m) return m[1].toUpperCase() + ':\\' + m[2].replace(/\//g, '\\'); if (/^[A-Za-z]:\//.test(t)) return t.replace(/\//g, '\\'); }
+  return t;
+}
+function pathChip(p) {
+  const w = el('span', 'pathchip'), c = el('code', '', p);
+  const cp = el('button', 'pbtn', '📋'); cp.type = 'button'; cp.title = T('경로 복사', 'Copy path') + ' — ' + winPath(p);
+  cp.onclick = async e => { e.stopPropagation(); if (await copyText(winPath(p), true)) { cp.textContent = '✓'; setTimeout(() => cp.textContent = '📋', 1200); } };
+  const op = el('button', 'pbtn', '📂'); op.type = 'button'; op.title = T('PC 에서 폴더 열기 (파일이면 그 파일을 선택해 보여 줌)', 'Open the folder on this PC (selects the file)');
+  op.onclick = async e => { e.stopPropagation();
+    try { const r = await api('/api/reveal', { path: p });
+      if (!r.opened) toast(T('이 PC 에서는 폴더를 열 수 없습니다 — 경로를 복사해 쓰세요', 'Cannot open folders on this system — copy the path instead'), true);
+      else if (r.fallback) toast(T('파일이 아직 없어 있는 상위 폴더를 열었습니다: ', 'The file does not exist yet, opened the nearest folder: ') + r.path); }
+    catch (err) { toast(err.message, true); } };
+  w.append(c, cp, op); return w;
+}
 // 코드·프롬프트 블록: 오른쪽 위 📋 복사 · ↩ 줄바꿈(긴 한 줄 프롬프트를 가로 스크롤 없이 보기)
 function codeBlock(text) {
   const wrap = el('div', 'codewrap'), pre = el('pre'), code = el('code'), bar = el('div', 'codebar');
@@ -448,6 +471,10 @@ function codeBlock(text) {
   const wr = el('button', 'codebtn', T('↩ 줄바꿈', '↩ Wrap'));
   wr.title = T('긴 줄을 화면 폭에 맞춰 줄바꿈해서 봅니다 (복사되는 내용은 그대로)', 'Wrap long lines to the width (copied text is unchanged)');
   wr.onclick = e => { e.stopPropagation(); wrap.classList.toggle('wrapped'); wr.classList.toggle('on', wrap.classList.contains('wrapped')); };
+  if (isLocalPath(text)) { const op = el('button', 'codebtn', T('📂 폴더 열기', '📂 Open folder'));
+    op.title = T('PC 에서 이 경로의 폴더를 엽니다 (파일이면 선택해 보여 줌)', 'Opens this path\'s folder on this PC (selects the file)');
+    op.onclick = async e => { e.stopPropagation(); try { const r = await api('/api/reveal', { path: text.trim() }); if (!r.opened) toast(T('이 PC 에서는 폴더를 열 수 없습니다', 'Cannot open folders on this system'), true); else if (r.fallback) toast(T('파일이 아직 없어 상위 폴더를 열었습니다: ', 'File not found, opened the nearest folder: ') + r.path); } catch (err) { toast(err.message, true); } };
+    bar.append(op); }
   bar.append(wr, cp); wrap.append(bar, pre);
   return wrap;
 }
@@ -641,7 +668,7 @@ function msgEl(item, index) {
       fig.append(im, cap); strip.append(fig); });
     box.append(strip);
     const info = el('div', 'saved'); info.append(el('b', '', T(`💾 저장됨 (${(item.saved_files || []).length}개)`, `💾 Saved (${(item.saved_files || []).length})`)));
-    (item.saved_files || []).forEach(f => info.append(el('code', '', f)));
+    (item.saved_files || []).forEach(f => info.append(isLocalPath(f) ? pathChip(f) : el('code', '', f)));
     if (item.save_dir && index != null) { const ob = el('button', 'ghost small', T('📁 폴더 열기', '📁 Open folder')); ob.onclick = async () => { try { const r = await api('/api/folder/open', { conversation_id:S.current, index }); if (!r.opened) { copyText(r.path); toast(T('폴더 경로를 복사했습니다: ', 'Folder path copied: ') + r.path); } } catch (e) { toast(e.message, true); } }; info.append(ob); }
     box.append(info);
   }
