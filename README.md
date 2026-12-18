@@ -2,7 +2,7 @@
 
 **🇰🇷 한국어** · [🇺🇸 English](#english)
 
-> **현재 버전: V0.31.9** (2026-12-17) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
+> **현재 버전: V0.32.0** (2026-12-18) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
 
 하나의 채팅 화면에서 질문마다 **GPT / Claude / 토론(Discussion)** 을 골라 답을 받는 로컬 멀티모델 채팅 앱입니다.
 각 PC에서 **구독 계정으로 로그인한 Codex CLI(GPT)와 Claude Code CLI(Claude)** 를 사용하며, API 키는 쓰지 않습니다.
@@ -11,10 +11,10 @@
 
 | 버전 | 날짜 | 주요 변경 |
 |---|---|---|
+| [V0.32.0](CHANGELOG.md#v0320-2026-12-18) | 12-18 | 🪟 **막힌 명령 → PowerShell/cmd 로 직접 실행** (멈춘 단계·바뀌는 것 안내) |
 | [V0.31.9](CHANGELOG.md#v0319-2026-12-17) | 12-17 | 📂 **답변 속 경로 복사·폴더 열기** |
 | [V0.31.8](CHANGELOG.md#v0318-2026-12-16) | 12-16 | ↪ **진행 중에 메시지 보내기** (Claude 끼어들기 · GPT·토론 대기열) |
 | [V0.31.7](CHANGELOG.md#v0317-2026-12-16) | 12-16 | ⏱ **Work 시간 상한 선택** (최대 6시간·제한 없음) |
-| [V0.31.6](CHANGELOG.md#v0316-2026-12-16) | 12-16 | 🔁 한도는 모델별 기억·헛호출 없음 · 🗑 **오류 기록 지우기** |
 | [V0.31.0](CHANGELOG.md#v0310-2026-12-15) | 12-15 | 📁 **프로젝트**(지침·공유 메모) · 🔗 **다른 대화 참고** — 대화끼리 서로의 진행 상황을 앎 |
 
 이전 버전은 [CHANGELOG.md](CHANGELOG.md)에서 볼 수 있습니다.
@@ -267,6 +267,7 @@ GitHub의 최신 버전을 받는 방법은 두 가지입니다. 대화 기록�
 - **🪙 토큰 표시**: 답변마다 이번 호출 토큰(마우스를 올리면 새 입력 / 캐시 읽기 / 출력), 왼쪽 아래에 오늘 GPT·Claude 토큰 합계.
 
 **모델은 각 CLI 기본 동작 그대로** (V0.30.0 — 💰 절약 모드 없앰)
+- 🪟 **막힌 명령 직접 실행**: Claude Code 가 막힌 명령 카드에 이 PC 의 PowerShell/cmd 로 바꾼 명령, 어떤 단계에서 멈췄는지, 실행하면 무엇이 바뀌는지를 함께 보여 줍니다 (Git Bash 명령을 그대로 붙여 넣으면 Windows 에서 안 되므로).
 - 📂 **답변 속 파일 경로**: `D:\…` 같은 경로 옆 📋 로 복사, 📂 로 탐색기에서 그 폴더를 엽니다 (파일은 선택해 보여 주고 실행하지 않음, Git Bash `/d/…` 표기도 인식).
 - ↪ **진행 중에 메시지 보내기**: 답변·작업 중에도 입력창에 써서 보낼 수 있습니다. Claude 단독은 진행 중인 작업에 바로 전달(다음 단계에서 반영, 데스크톱 앱처럼), GPT 단독·토론은 ⏳ 대기열에 넣었다가 끝나면 자동으로 보냅니다 (토론은 두 모델이 같은 정보로 답하도록 한쪽에만 끼워 넣지 않음). 입력창이 비어 있으면 버튼이 ■ 중지.
 - 모델: 계정 기본값(최신 모델). 특정 버전은 **⚙ 환경설정 → 고급 — 모델 고정**에서만.
@@ -394,7 +395,7 @@ ZIP 안의 `__MACOSX`·`.git`·`node_modules`, 폴더 밖을 가리키는 경로
 
 # 🇺🇸 AI Council (English)
 
-> **Current version: V0.31.9** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
+> **Current version: V0.32.0** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
 
 **Ask GPT, Claude, or both at once — from one local chat window, using the subscriptions you already pay for.**
 
@@ -424,6 +425,7 @@ It drives the official **Codex CLI (GPT)** and **Claude Code CLI (Claude)** sign
 - **Attachments** — text/JSON, images, video (12 frames via ffmpeg), ZIP (safely extracted: file list, text/code contents, up to 8 images; in work mode the extracted folder can be opened); drag & drop or Ctrl+V. ComfyUI workflow JSON is pre-summarized (nodes, models, color-coded required inputs). **🧩 Embedded workflows are read automatically**: attach a ComfyUI output PNG/WebP/video (Video Combine) and its workflow/prompt metadata (nodes, links, values) is summarized for both models — no path needed — and saved as `.workflow.json` (A1111 `parameters` too). Pasted (Ctrl+V) images lose metadata in the browser, so drag the file instead
 - **📁 Projects · 🔗 Other chats** (like the Claude/GPT apps) — create projects (name, **instructions**, **shared notes**) from the project picker at the top left and move chats with the 📁 button. Chats in a project know each other's progress (recent asks, latest conclusion, working folder); chats without a project know your few most recent chats. In 🗂 All chats the list is **grouped by project** like the Claude app (collapse, 5 per project + See all); **drag** chats to reorder or onto another project to move them, and drag project names to reorder projects. Mention another chat's **title** and its content is looked up; say "other chat" and the history is searched. Turn it off per chat with **🔗 Other chats**. GPT and Claude also get read-only **🔎 Council history tools** (`search_chats`, `read_chat`, …) to look things up themselves, and ⚙ Settings can copy a config that connects the same tools to the **Claude desktop app**.
 - **📎 Long pastes become attachments; preview attachments** — pasting more than 4,000 characters (or 80 lines) into the input turns it into `Pasted text 1.txt`, like the apps. Click an attachment chip to view the image/video large or read the text (pasted text can be put back into the input)
+- **🪟 Run a blocked command yourself** — blocked-command cards show the command rewritten for this PC (PowerShell or cmd), which step the agent stopped at, and what running it will change (Git Bash commands do not run in Windows shells as-is).
 - **📂 Paths in answers** — next to a PC path such as `D:\…` in an answer, 📋 copies it and 📂 opens its folder in Explorer/Finder (a file is selected, never run; Git Bash `/d/…` paths too).
 - **↪ Send while it works** — type and send even while an answer or task is running. Claude alone: the message goes into the running task right away (applied at its next step, like the desktop app). GPT alone and Discussion: it is ⏳ queued and sent automatically when the current answer finishes (in Discussion both models must get the same information, so nothing is slipped to one side). With an empty input the button is ■ Stop.
 - **💾 Chat log location** — a small line at the bottom of each chat shows where it is saved (`data/conversations/<id>.jsonl`), with Copy and 📁 Show in folder

@@ -77,6 +77,7 @@
 | `council_debate.py` | 토론 모드 (V0.28.0): 질문 분류(작성 → 초안·검토 / 토론), 1라운드·쟁점 정리(사회자, 합의면 바로 결론)·쟁점만 2라운드·미결이면 3라운드, 결론 카드(JSON → `card`, Markdown), 사회자 교대·이름 가림, 토론 기록 폴더 (`data/debates/`). 작업 모드(V0.29.0): 읽기 전용 분석·토론 → 결론 = 작업 명세(`WORK_RULE`) → 실행 모델이 한 번 실행·자체 확인 (실행 뒤 검토 단계 없음) |
 | `council_state.py` | 계정 기본 모델(실제 사용 모델) 기억, 날짜별 사용 횟수 (`data/cli_state.json`) |
 | `council_mcp.py` | MCP 도구 목록·"항상 허용" 목록 (`data/mcp_*.json`). 전체 권한 모드에서도 허용하지 않은 MCP 도구는 ask 규칙으로 승인 카드 (`ask_rules`) |
+| `council_explain.py` | 🪟 막힌 명령 → 이 PC 에서 직접 실행할 명령(PowerShell/cmd, Mac 은 zsh)·멈춘 단계·실행하면 바뀌는 것. 도구 없는 Chat 호출(Claude → 실패 시 GPT), 결과는 `data/cmd_explain.json` 에 기억 |
 | `council_edit.py` | 작업 모드의 선택 기능: Git 저장점·변경 내용(diff)·확정(커밋)/되돌리기 |
 | `council_commands.py` | 작업 모드 명령 허용 목록(`data/cmd_settings.json`)·명령 → 허용 접두어 변환. Claude 는 Read·Edit·Write·Bash + acceptEdits + 허용 규칙 (그 대화에서 전체 권한 모드를 켠 경우만 bypassPermissions), Codex 는 workspace-write + 인터넷 허용 (`danger-full-access`·Codex 승인 우회 옵션은 쓰지 않음) |
 | `council_image.py` | 🎨 대화 중 이미지 (V0.26.0 에서 이미지 모드를 대화 모드로 통합): Codex 이미지 생성 결과(`~/.codex/generated_images`)를 찾아 저장 폴더·화면용으로 복사, 비율(기본 16:9·묻기)·장수 안내, 픽셀 크기. 예전 `mode: "image"` 요청은 대화 + 이미지(GPT)로 처리 |

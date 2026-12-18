@@ -772,6 +772,17 @@ ok(pathlib.Path(d["log_path"]).read_text(encoding="utf-8").count("\n")==raw_line
 ok(not any(h["conversation_id"]==ul for h in get("/api/search?q=" + urllib.parse.quote("USAGE_LIMIT 질문2"))["items"]), "deleted question not in search")
 ok(post("/api/conversation/errors/delete", {"conversation_id":ul})["removed"]==0, "nothing left to delete")
 ok("deleteErrors(" in html_ and "/api/conversation/errors/delete" in html_, "UI: delete error buttons")
+# 🪟 막힌 명령 → 이 PC 에서 직접 실행할 명령 + 멈춘 단계 + 바뀌는 것 (도구 없는 Chat 호출, 결과 기억)
+r = post("/api/command/explain", {"command":"rm -rf /c/x && cd \"/d/GenAI Flowboard/my-app\"", "reason":"Dangerous rm", "workdir":"D:\\GenAI Flowboard", "activity":["$ npm test", "Now the unit test."]})
+ok(r.get("shell")=="PowerShell" and "Remove-Item" in r.get("command","") and r.get("stage") and r.get("effect") and r.get("by")=="claude", f"explain: native command + stage + effect ({r.get('shell')})")
+lg = open(os.environ["FAKE_LOG"], encoding="utf-8").read().split("=====CLAUDE ")[-1]
+ok("Now the unit test." in lg and "--disallowedTools" in lg, "explain: activity in the prompt, chat call without tools")
+r2 = post("/api/command/explain", {"command":"rm -rf /c/x && cd \"/d/GenAI Flowboard/my-app\""})
+ok(r2.get("cached") and r2["command"]==r["command"], "explain: same command is remembered")
+r3 = post("/api/command/explain", {"command":"EXPLAIN_FAIL rm x"})
+ok(isinstance(r3, tuple) or (isinstance(r3, list) and r3[0] >= 400) or "error" in (r3 if isinstance(r3, dict) else {}), f"explain: unusable answers → error ({str(r3)[:80]})")
+ok(post("/api/command/explain", {"command":""})[0]==400, "explain: empty command rejected")
+ok("manualRunBox(" in html_ and "/api/command/explain" in html_, "UI: manual run box on blocked command cards")
 # 📂 답변 속 PC 경로: 폴더 열기 (파일은 선택만), 없으면 가까운 상위 폴더, 없는 드라이브는 오류
 _opened = []
 w.reveal_file = lambda p: _opened.append(("file", str(p))) or True

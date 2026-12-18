@@ -46,6 +46,7 @@ import council_projects
 import council_core as _core
 import council_debate as debate
 import council_edit
+import council_explain
 import council_i18n
 import council_versions
 import council_attach
@@ -60,7 +61,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.31.9"
+VERSION = "0.32.0"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -694,6 +695,15 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/conversation/reveal":  # 💾 이 대화 기록 파일을 탐색기에서 보여 주기
                 log = Path(store.detail(cid())["log_path"])
                 self.send_json({"opened": reveal_file(log), "path": str(log)})
+            elif path == "/api/command/explain":
+                # 🪟 막힌 명령 → 이 PC 에서 직접 붙여 넣을 수 있는 명령(PowerShell/cmd) + 멈춘 단계 + 실행하면 바뀌는 것.
+                # 도구 없는 Chat 호출이라 아무것도 실행하지 않는다. 같은 명령은 data/cmd_explain.json 에 기억.
+                def _ask(which: str, prompt: str) -> str:
+                    return call_model(which, ACCOUNT_DEFAULT, prompt, "chat", timeout=150)
+                acts = [str(a)[:300] for a in (body.get("activity") or [])[-12:]]
+                self.send_json(council_explain.explain(
+                    _ask, store.data_dir, str(body.get("command", ""))[:6000], str(body.get("reason", ""))[:800],
+                    str(body.get("workdir", ""))[:500], acts, "en" if self.lang == "en" else "ko"))
             elif path == "/api/reveal":  # 📂 답변 속 PC 경로의 폴더 열기 (파일은 선택만, 실행하지 않음)
                 self.send_json(reveal_path(str(body.get("path", ""))))
             elif path == "/api/settings/open":  # ⚙ 환경설정의 이미지 저장 폴더 열기

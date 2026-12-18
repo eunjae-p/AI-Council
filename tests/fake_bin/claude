@@ -107,6 +107,9 @@ if "RUN_CMD:" in p and "Bash" in (sys.argv[sys.argv.index("--tools")+1] if "--to
     if "bypassPermissions" in sys.argv: ok_ = True  # 전체 권한 모드: 허용 목록과 상관없이 실행
     if ok_: open("cmd_ran.txt","w").write(cmd); out("명령을 실행했습니다: "+cmd); sys.exit(0)
     blocked("Bash", {"command":cmd}); out("명령 승인이 필요합니다"); sys.exit(0)
+if "run, by hand, a shell command" in p:  # 🪟 막힌 명령 풀어 주기
+    if "EXPLAIN_FAIL" in p: out("모르겠어요"); sys.exit(0)
+    out('```json\n' + json.dumps({"shell":"PowerShell","command":"Remove-Item -Recurse -Force 'C:\\x'","stage":"테스트 준비 중 임시 폴더를 지우려다 멈춤","effect":"C:\\x 폴더가 영구 삭제됩니다.","caution":"되돌릴 수 없음"}, ensure_ascii=False) + '\n```'); sys.exit(0)
 if "INTERJECTED=" in p:
     out("끼어든 메시지 받음: " + p.split("INTERJECTED=")[-1][-80:]); sys.exit(0)
 if "USE_MCP" in p:

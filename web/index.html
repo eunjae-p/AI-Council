@@ -183,6 +183,8 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 @keyframes spin{to{transform:rotate(360deg)}}
 .inline-err{border:1px solid var(--err-line);background:var(--err-bg);color:var(--err-text);border-radius:12px;padding:10px 14px;white-space:pre-wrap;font-size:13.5px}
 .inline-warn{border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn-text);border-radius:12px;padding:10px 14px;white-space:pre-wrap;font-size:13.5px}
+.manualrun { margin:8px 0 } .manualrun .mr1 { margin:6px 0; padding:8px 10px; border-radius:8px; background:rgba(127,127,127,.08) }
+.manualrun .mrline { margin:4px 0 } .manualrun .mrline.warn { color:#ff8f8f }
 .pathchip { display:inline }
 .pathchip code { overflow-wrap:anywhere } .pathchip .pbtn { border:0; background:transparent; cursor:pointer; padding:0 2px; margin-left:2px; font-size:12px; opacity:.6; line-height:1; vertical-align:baseline }
 .pathchip .pbtn:hover { opacity:1 }
@@ -382,7 +384,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.31.9'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.32.0'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -786,6 +788,7 @@ function cmdDenialCard(item, index) {
   const c = el('div', 'mcpdeny'), prefixes = [...new Set(item.cmd_denials.flatMap(d => d.prefixes || []))];
   c.append(el('b', '', T('🛡 허용 목록에 없는 명령이라 실행하지 않았습니다', '🛡 These commands are not on the allowlist, so they were not run')));
   item.cmd_denials.forEach(d => c.append(el('pre', '', '$ ' + d.command)));
+  c.append(manualRunBox(item, false));
   if (prefixes.length) {
     const t = el('div', ''); t.append(T('허용할 명령: ', 'Will allow commands starting with: '));
     prefixes.forEach(p => { t.append(el('code', '', p)); if (POWERFUL_CMDS.includes(p.split(' ')[0])) t.append(el('span', 'kind action', T('무엇이든 실행 가능', 'can run anything'))); t.append(' '); });
@@ -839,9 +842,47 @@ function stillBlockedCard(item) {
   c.append(el('div', '', T('허용 목록 문제가 아니라 Claude Code 의 안전 검사입니다 (작업 폴더 밖 경로·보호 폴더 등). 다시 허용해도 같은 결과라 버튼을 숨겼습니다.', "This is Claude Code's own safety check (paths outside the working folder, protected folders…), not the allowlist. Allowing it again gives the same result, so the buttons are hidden.")));
   if (root) c.append(el('div', '', T(`→ 작업 폴더가 드라이브 전체(${wd})입니다. 프로젝트 폴더(예: ${wd.replace(/[\\/]?$/, '\\')}VQC)로 바꾸고 다시 보내세요.`, `→ The working folder is a whole drive (${wd}). Change it to the project folder (e.g. ${wd.replace(/[\\/]?$/, '\\')}VQC) and send again.`)));
   else c.append(el('div', '', T('→ 명령이 작업 폴더 밖을 가리키면 작업 폴더를 그 위 폴더로 바꾸거나, 아래 명령을 직접 실행한 뒤 "직접 실행했어, 이어서 해줘"라고 보내세요.', '→ If the command points outside the working folder, use a parent folder as the working folder, or run the command yourself and then say "I ran it, continue".')));
-  const row = el('div', 'row'), cp = el('button', 'small', T('명령 복사', 'Copy command'));
+  c.append(manualRunBox(item, true));
+  const row = el('div', 'row'), cp = el('button', 'small ghost', T('원래 명령 복사 (Git Bash 용)', 'Copy the original command (Git Bash)'));
   cp.onclick = () => copyText(item.cmd_denials.map(d => d.command).join('\n')); row.append(cp); c.append(row);
   return c;
+}
+// 🪟 막힌 명령을 직접 실행하는 방법: Claude 가 쓴 명령은 Git Bash 문법이라 Windows 에 그대로 붙이면 안 된다 →
+// 이 PC 의 PowerShell/cmd 명령 + 멈춘 단계 + 실행하면 바뀌는 것 (모델에게 한 번 물어 만들고 기억, 아무것도 실행하지 않음)
+S.explain = S.explain || new Map();
+function manualRunBox(item, auto) {
+  const box = el('div', 'manualrun');
+  const acts = (item.activity || []).filter(a => a && a.text).slice(-12).map(a => a.text);
+  const wd = item.workdir || $('#workdir').value.trim();
+  item.cmd_denials.forEach(d => {
+    const one = el('div', 'mr1'), load = async () => {
+      one.replaceChildren(el('div', 'k', T('🪟 이 PC 에서 직접 실행할 명령을 만드는 중… (10~30초, 아무것도 실행하지 않음)', '🪟 Preparing a command you can run on this PC… (10-30 s, nothing is run)')));
+      try {
+        let r = S.explain.get(d.command);
+        if (!r) { r = await api('/api/command/explain', { command: d.command, reason: d.reason || '', workdir: wd, activity: acts }); S.explain.set(d.command, r); }
+        one.replaceChildren();
+        if (r.stage) one.append(el('div', 'mrline', T('🧭 멈춘 단계: ', '🧭 Where it stopped: ') + r.stage));
+        const sh = r.shell || 'PowerShell';
+        const how = sh === 'PowerShell' ? T(' — 시작 메뉴에서 "PowerShell" 을 열고 붙여 넣으세요 (관리자 권한 필요 없음)', ' — open "PowerShell" from the Start menu and paste (no admin needed)')
+          : sh === 'cmd' ? T(' — 시작 메뉴에서 "명령 프롬프트(cmd)" 를 열고 붙여 넣으세요', ' — open "Command Prompt (cmd)" from the Start menu and paste') : '';
+        one.append(el('div', 'mrline', T(`🪟 ${sh} 에서 실행`, `🪟 Run in ${sh}`) + how));
+        one.append(codeBlock(r.command));
+        if (r.effect) one.append(el('div', 'mrline', T('🔄 실행하면: ', '🔄 If you run it: ') + r.effect));
+        if (r.caution) one.append(el('div', 'mrline warn', '⚠ ' + r.caution));
+        const go = el('button', 'small', T('✅ 직접 실행했어요 → 이어서 하라고 보내기', '✅ I ran it → tell it to continue'));
+        go.onclick = () => { const q = $('#q'); q.value = T('막혔던 명령을 직접 실행했어. 결과를 확인하고 이어서 진행해줘.', 'I ran the blocked command myself. Check the result and continue.'); autoGrow(); q.focus(); };
+        const row = el('div', 'row'); row.append(go); one.append(row,
+          el('div', 'k', T('명령은 AI 가 Git Bash 명령을 옮겨 쓴 것입니다. 실행 전에 경로를 한 번 확인하세요.', 'This command was translated from Git Bash by the AI. Check the paths before running it.')));
+      } catch (e) {
+        one.replaceChildren(el('div', 'k', T('직접 실행용 명령을 만들지 못했습니다: ', 'Could not prepare the command: ') + e.message));
+        const again = el('button', 'small', T('다시 시도', 'Try again')); again.onclick = load; one.append(again);
+      }
+    };
+    if (auto || S.explain.has(d.command)) load();
+    else { const b = el('button', 'small', T('🪟 Windows 에서 직접 실행하는 방법 보기', '🪟 How to run it myself on Windows')); b.onclick = load; one.append(b); }
+    box.append(one);
+  });
+  return box;
 }
 function noteCmdState(st) { S.cmdState = st; }
 async function loadCmdState() { try { noteCmdState(await api('/api/commands')); } catch {} }
