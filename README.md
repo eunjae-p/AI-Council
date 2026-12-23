@@ -2,7 +2,7 @@
 
 **🇰🇷 한국어** · [🇺🇸 English](#english)
 
-> **현재 버전: V0.32.1** (2026-12-23) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
+> **현재 버전: V0.32.2** (2026-12-23) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
 
 하나의 채팅 화면에서 질문마다 **GPT / Claude / 토론(Discussion)** 을 골라 답을 받는 로컬 멀티모델 채팅 앱입니다.
 각 PC에서 **구독 계정으로 로그인한 Codex CLI(GPT)와 Claude Code CLI(Claude)** 를 사용하며, API 키는 쓰지 않습니다.
@@ -11,11 +11,11 @@
 
 | 버전 | 날짜 | 주요 변경 |
 |---|---|---|
+| [V0.32.2](CHANGELOG.md#v0322-2026-12-23) | 12-23 | "Opus 최신"의 **실제 모델 이름 표시** |
 | [V0.32.1](CHANGELOG.md#v0321-2026-12-23) | 12-23 | 모델 고정 목록에 **Claude Opus 5.6 · Sonnet 5.6** |
 | [V0.32.0](CHANGELOG.md#v0320-2026-12-18) | 12-18 | 🪟 **막힌 명령 → PowerShell/cmd 로 직접 실행** (멈춘 단계·바뀌는 것 안내) |
 | [V0.31.9](CHANGELOG.md#v0319-2026-12-17) | 12-17 | 📂 **답변 속 경로 복사·폴더 열기** |
 | [V0.31.8](CHANGELOG.md#v0318-2026-12-16) | 12-16 | ↪ **진행 중에 메시지 보내기** (Claude 끼어들기 · GPT·토론 대기열) |
-| [V0.31.0](CHANGELOG.md#v0310-2026-12-15) | 12-15 | 📁 **프로젝트**(지침·공유 메모) · 🔗 **다른 대화 참고** — 대화끼리 서로의 진행 상황을 앎 |
 
 이전 버전은 [CHANGELOG.md](CHANGELOG.md)에서 볼 수 있습니다.
 
@@ -270,7 +270,7 @@ GitHub의 최신 버전을 받는 방법은 두 가지입니다. 대화 기록�
 - 🪟 **막힌 명령 직접 실행**: Claude Code 가 막힌 명령 카드에 이 PC 의 PowerShell/cmd 로 바꾼 명령, 어떤 단계에서 멈췄는지, 실행하면 무엇이 바뀌는지를 함께 보여 줍니다 (Git Bash 명령을 그대로 붙여 넣으면 Windows 에서 안 되므로).
 - 📂 **답변 속 파일 경로**: `D:\…` 같은 경로 옆 📋 로 복사, 📂 로 탐색기에서 그 폴더를 엽니다 (파일은 선택해 보여 주고 실행하지 않음, Git Bash `/d/…` 표기도 인식).
 - ↪ **진행 중에 메시지 보내기**: 답변·작업 중에도 입력창에 써서 보낼 수 있습니다. Claude 단독은 진행 중인 작업에 바로 전달(다음 단계에서 반영, 데스크톱 앱처럼), GPT 단독·토론은 ⏳ 대기열에 넣었다가 끝나면 자동으로 보냅니다 (토론은 두 모델이 같은 정보로 답하도록 한쪽에만 끼워 넣지 않음). 입력창이 비어 있으면 버튼이 ■ 중지.
-- 모델: 계정 기본값(최신 모델). 특정 버전은 **⚙ 환경설정 → 고급 — 모델 고정**에서만.
+- 모델: 계정 기본값(최신 모델). "Opus 최신"은 최근 답변에서 실제로 쓰인 버전(예: Claude Opus 5.6)을 함께 표시합니다. 특정 버전은 **⚙ 환경설정 → 고급 — 모델 고정**에서만.
 - 🔁 GPT 사용 한도에 닿으면 공식 Codex 앱처럼 **예비 모델(기본 Luna Reserve `gpt-reserve` → `gpt-6-luna`)로 자동 전환**해 답하고, 한도가 풀리는 시각 이후 원래 모델로 돌아갑니다. 예비 모델까지 모두 막히면 시도한 모델을 모두 적어 알리고, 풀릴 때까지는 GPT 를 부르지 않습니다. 오류 카드는 **🗑 지우기**로 지울 수 있습니다 (원문 기록은 그대로). 예비 모델 목록은 **⚙ 환경설정 → 고급**에서 (비우면 끔).
 - 생각(추론)·노력 수준: Council 이 아무 값도 넘기지 않아 Claude Code·Codex 의 기본값 그대로 (예: Claude Code 의 Opus 5.5 = medium).
 - 대화 맥락: GPT·Claude 앱처럼 넉넉히 — 최근 대화 원문 약 **12만 자**, 넘칠 때(약 15만 자)만 오래된 부분을 장기 요약 (최근 8만 자는 원문 유지).
@@ -395,7 +395,7 @@ ZIP 안의 `__MACOSX`·`.git`·`node_modules`, 폴더 밖을 가리키는 경로
 
 # 🇺🇸 AI Council (English)
 
-> **Current version: V0.32.1** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
+> **Current version: V0.32.2** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
 
 **Ask GPT, Claude, or both at once — from one local chat window, using the subscriptions you already pay for.**
 
@@ -429,7 +429,7 @@ It drives the official **Codex CLI (GPT)** and **Claude Code CLI (Claude)** sign
 - **📂 Paths in answers** — next to a PC path such as `D:\…` in an answer, 📋 copies it and 📂 opens its folder in Explorer/Finder (a file is selected, never run; Git Bash `/d/…` paths too).
 - **↪ Send while it works** — type and send even while an answer or task is running. Claude alone: the message goes into the running task right away (applied at its next step, like the desktop app). GPT alone and Discussion: it is ⏳ queued and sent automatically when the current answer finishes (in Discussion both models must get the same information, so nothing is slipped to one side). With an empty input the button is ■ Stop.
 - **💾 Chat log location** — a small line at the bottom of each chat shows where it is saved (`data/conversations/<id>.jsonl`), with Copy and 📁 Show in folder
-- **💰 Token saving** — always on: the start of the recent-context window stays fixed so each prompt begins like the previous one and hits the CLIs' prompt cache (cached input counts much cheaper); older discussions keep only the conclusion; the final summary uses a short context; images are re-sent only when the question is about them. Every answer shows 🪙 tokens (new input / cached input / output), with daily totals at the bottom left. **Models run with their CLI defaults** (V0.30.0, Saver removed): account-default model, no effort/reasoning override, and app-like context (about 120k characters of recent messages; older parts are summarized only when it overflows). Pin a model in ⚙ Settings → Advanced. **🔁 GPT usage limit → fallback model** (V0.31.4): like the official Codex app, when GPT hits its usage limit Council answers again with a fallback model (default Luna Reserve `gpt-reserve`, then `gpt-6-luna`; editable in ⚙ Settings → Advanced, empty = off) and returns to the original model after the reset time. Limits are remembered per model; if every fallback is limited too, the error lists all models tried and GPT is not called again until the reset. Error cards can be removed with **🗑 Delete** (the raw log is kept).
+- **💰 Token saving** — always on: the start of the recent-context window stays fixed so each prompt begins like the previous one and hits the CLIs' prompt cache (cached input counts much cheaper); older discussions keep only the conclusion; the final summary uses a short context; images are re-sent only when the question is about them. Every answer shows 🪙 tokens (new input / cached input / output), with daily totals at the bottom left. **Models run with their CLI defaults** (V0.30.0, Saver removed): account-default model, no effort/reasoning override, and app-like context (about 120k characters of recent messages; older parts are summarized only when it overflows). Pin a model in ⚙ Settings → Advanced. "Opus latest" also shows the version actually used in the latest answer (e.g. Claude Opus 5.6). **🔁 GPT usage limit → fallback model** (V0.31.4): like the official Codex app, when GPT hits its usage limit Council answers again with a fallback model (default Luna Reserve `gpt-reserve`, then `gpt-6-luna`; editable in ⚙ Settings → Advanced, empty = off) and returns to the original model after the reset time. Limits are remembered per model; if every fallback is limited too, the error lists all models tried and GPT is not called again until the reset. Error cards can be removed with **🗑 Delete** (the raw log is kept).
 - **🔁 Switching with the Claude desktop app** — 📄 prepares `CLAUDE.md` (template, or just appends the handoff rule); 📝 Handoff (on by default) appends request / status / changed files / session ID / result summary to `HANDOFF.md` in the working folder after each Work task (read-only questions are skipped; turn it off for folders a web server publishes); **🖥 Continue in Claude app** opens the session in the desktop app via `claude://resume?session=…` (undocumented link; fallback: `/resume` in the app or the copied `claude --resume <ID>`). Chat-mode answers and discussion conclusions get **🖥 Take to Claude app**: the question, conclusion (plus round-1 excerpts) and earlier context are copied as one document (also saved under `exports/handoff/`) to paste into a new chat in the desktop app. Back in Council, say "read the last entry of HANDOFF.md and continue".
 - **Conversation management** — auto titles, archive/trash, full-text search, long-conversation summaries, Markdown export per answer or per chat
 - **English / 한국어** — switch with the `EN` / `한국어` button; installer and update windows follow your OS language

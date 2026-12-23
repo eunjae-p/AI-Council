@@ -354,7 +354,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
             <select id="claudeModel">
               <option value="account default" data-en="Account default">계정 기본값</option>
               <optgroup label="최신 버전 자동 추적" data-en-label="Always latest">
-                <option value="opus" data-en="Opus latest">Opus 최신</option><option value="sonnet" data-en="Sonnet latest">Sonnet 최신</option><option value="fable" data-en="Fable latest">Fable 최신</option>
+                <option value="opus" data-alias="1" data-ko="Opus 최신" data-en="Opus latest">Opus 최신</option><option value="sonnet" data-alias="1" data-ko="Sonnet 최신" data-en="Sonnet latest">Sonnet 최신</option><option value="fable" data-alias="1" data-ko="Fable 최신" data-en="Fable latest">Fable 최신</option>
               </optgroup>
               <optgroup label="버전 고정" data-en-label="Pinned version">
                 <option value="claude-opus-5-6">Claude Opus 5.6</option>
@@ -386,7 +386,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.32.1'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.32.2'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
@@ -1535,9 +1535,15 @@ function prettyModel(id) {
   if (!id) return '';
   for (const sel of [$('#gptModel'), $('#claudeModel')]) {
     const o = [...sel.options].find(o => o.value === id && o.value !== 'account default' && o.value !== 'custom');
-    if (o) return o.textContent.trim();
+    if (o) return o.dataset.alias ? aliasLabel(o) : o.textContent.trim();
   }
-  return id;
+  const m = String(id).match(/^claude-(opus|sonnet|fable|haiku)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/);  // 목록에 없는 새 버전도 읽기 좋게
+  return m ? `Claude ${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? '.' + m[3] : ''}` : id;
+}
+// 'Opus 최신' → 'Claude Opus 5.6 (Opus 최신)'. 실제 버전은 Claude Code CLI 가 정하므로 최근 답변에서 쓰인 모델을 보여 준다
+function aliasLabel(o) {
+  const base = T(o.dataset.ko, o.dataset.en), real = (S.aliases || {})[o.value];
+  return real ? `${prettyModel(real)} (${base})` : `${base} ${T('(첫 답변 후 버전 표시)', '(version shown after the first answer)')}`;
 }
 function defaultLabel(which) {
   const d = (S.defaults || {})[which] || {};
@@ -1548,14 +1554,15 @@ function updateModelInfo() {
   const show = (v, which) => v === 'account default' ? (defaultLabel(which) ? `${defaultLabel(which)} ${T('(계정 기본)', '(account default)')}` : T('계정 기본 (첫 답변 후 표시)', 'account default (shown after the first answer)')) : prettyModel(v);
   $('#modelInfo').textContent = S.target === 'gpt' ? `GPT: ${show(g, 'gpt')}` : S.target === 'claude' ? `Claude: ${show(c, 'claude')}` : `GPT: ${show(g, 'gpt')} · Claude: ${show(c, 'claude')}`;
   const src = which => { const d = (S.defaults || {})[which] || {}; return d.source === 'config' ? T('CLI 설정 파일의 기본 모델', 'default model in the CLI config file') : d.source === 'seen' ? T('최근 답변에서 실제로 쓰인 모델', 'model actually used in a recent answer') : T('아직 확인 전', 'not checked yet'); };
-  $('#modelInfo').title = `${T('계정 기본값', 'Account default')} → GPT: ${src('gpt')} / Claude: ${src('claude')}`;
+  $('#modelInfo').title = (['opus', 'sonnet', 'fable'].includes(c) ? T('Claude 최신: 최근 답변에서 실제로 쓰인 모델을 표시합니다. 새 버전은 Claude Code CLI 를 업데이트해야 쓸 수 있습니다.', 'Claude latest: shows the model actually used in the latest answer. New versions need an updated Claude Code CLI.') + '\n' : '') + `${T('계정 기본값', 'Account default')} → GPT: ${src('gpt')} / Claude: ${src('claude')}`;
+  $('#claudeModel').querySelectorAll('option[data-alias]').forEach(o => { o.textContent = aliasLabel(o); });
   // 모델 설정 목록의 '계정 기본값'에도 실제 모델 표시
   [['gpt', $('#gptModel')], ['claude', $('#claudeModel')]].forEach(([w, sel]) => {
     const o = sel.querySelector('option[value="account default"]'); if (o) o.textContent = defaultLabel(w) ? `${T('계정 기본값', 'Account default')} (${defaultLabel(w)})` : T('계정 기본값', 'Account default');
   });
 }
 async function refreshStatusInfo() {
-  try { const s = await api('/api/status'); S.defaults = s.default_models; S.usage = s.usage; updateModelInfo(); renderUsage(); } catch {}
+  try { const s = await api('/api/status'); S.defaults = s.default_models; S.aliases = s.alias_models; S.usage = s.usage; updateModelInfo(); renderUsage(); } catch {}
 }
 const fmtTok = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1000 ? (n / 1000).toFixed(n >= 1e4 ? 0 : 1) + 'k' : String(n || 0);
 const USAGE_PAGES = { gpt: 'https://chatgpt.com/codex/settings/usage', claude: 'https://claude.ai/settings/usage' };
@@ -2053,7 +2060,7 @@ async function runCliUpdate(keys, v) {
       try { results.push({ key:k, ...(await api('/api/cli/update', { name:k })) }); }
       catch (e) { results.push({ key:k, name:CLI_NAMES[k], ok:false, hint:e.message, output:'' }); }
     }
-  } finally { clearInterval(tick); S.cliUpdating = false; m.remove(); }
+  } finally { clearInterval(tick); S.cliUpdating = false; refreshStatusInfo(); m.remove(); }
   const fail = results.filter(r => !r.ok);
   const body = results.map(r => r.ok
     ? (r.after === r.before && r.latest && r.after !== r.latest
@@ -2385,7 +2392,7 @@ window.addEventListener('hashchange', () => { const id = (location.hash.match(/^
     if (s.version !== UI_VERSION) { const n = el('div', 'notice err', T(`서버(V${s.version})가 화면(V${UI_VERSION})보다 오래된 버전입니다. 바탕화면의 AI Council을 다시 실행하면 새 버전으로 바뀝니다.`, `The server (V${s.version}) is older than the page (V${UI_VERSION}). Run AI Council from the desktop again to switch to the new version.`)); $('#notices').before(n); }
     const mark = ok => ok ? '●' : '○'; $('#cli').textContent = `${mark(s.cli.codex)} Codex  ${mark(s.cli.claude)} Claude`;
     $('#cli').title = T('CLI 감지 여부 (PATH 기준)', 'CLI detected on PATH'); if (!s.cli.codex || !s.cli.claude) toast(T('일부 CLI를 찾지 못했습니다. PATH를 확인하세요.', 'Some CLIs were not found. Check your PATH.'), true);
-    S.platform = s.platform; S.setup = s.setup; S.ffmpeg = s.ffmpeg; S.defaults = s.default_models; S.usage = s.usage; updateModelInfo();
+    S.platform = s.platform; S.setup = s.setup; S.ffmpeg = s.ffmpeg; S.defaults = s.default_models; S.aliases = s.alias_models; S.usage = s.usage; updateModelInfo();
     loadVersions(false);
     $('#appVer').querySelector('b').textContent = 'V' + s.version;
     checkUpdate(false, true);

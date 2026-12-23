@@ -16,6 +16,7 @@ from pathlib import Path
 from council_core import ACCOUNT_DEFAULT, claude_default_model, codex_default_model
 
 KEEP_DAYS = 31
+ALIASES = ("opus", "sonnet", "fable", "haiku")  # Claude Code 의 '최신' 별칭 — 실제 버전은 CLI 가 정한다
 _lock = threading.Lock()
 
 
@@ -50,6 +51,11 @@ class CliState:
                 usage.pop(old, None)
             if actual and (not selected or selected == ACCOUNT_DEFAULT):
                 data.setdefault("default_seen", {})[which] = {"model": actual, "time": time.time()}
+            if which == "claude" and actual:  # 'Opus 최신'이 실제로 어떤 버전이었는지 (설정 파일의 기본값이 별칭인 경우도)
+                alias = claude_default_model() if not selected or selected == ACCOUNT_DEFAULT else selected
+                alias = alias.split("[")[0]  # opus[1m] → opus
+                if alias in ALIASES and actual not in ALIASES:
+                    data.setdefault("alias_seen", {})[alias] = {"model": actual, "time": time.time()}
             try:
                 self._save(data)
             except OSError:
@@ -68,11 +74,19 @@ class CliState:
                 result[which] = {"model": "", "source": ""}
         return result
 
+    def aliases(self) -> dict:
+        """'최신' 별칭 → 최근 답변에서 실제로 쓰인 모델. 예: {"opus": "claude-opus-5-6"}"""
+        seen = self._load().get("alias_seen") or {}
+        return {a: seen[a]["model"] for a in ALIASES if (seen.get(a) or {}).get("model")}
+
     def forget_default(self, which: str) -> None:
-        """계정을 바꾸면 '기본 모델'이 달라질 수 있으므로 기억한 값을 지운다 (사용 횟수는 유지)."""
+        """계정을 바꾸거나 CLI 를 업데이트하면 '기본·최신 모델'이 달라질 수 있으므로 기억한 값을 지운다 (사용 횟수는 유지)."""
         with _lock:
             data = self._load()
-            if (data.get("default_seen") or {}).pop(which, None) is not None:
+            gone = (data.get("default_seen") or {}).pop(which, None) is not None
+            if which == "claude":
+                gone = data.pop("alias_seen", None) is not None or gone
+            if gone:
                 try:
                     self._save(data)
                 except OSError:

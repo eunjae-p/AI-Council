@@ -468,6 +468,15 @@ ok(s["default_models"]["gpt"]=={"model":"gpt-6.1-sol","source":"seen"} and s["de
 ok(s["usage"]["today"]["gpt"]>=1 and s["usage"]["today"]["claude"]>=2, f"usage counted {s['usage']}")
 (tmp/"noclaude").mkdir(); (tmp/"noclaude"/"settings.json").write_text('{"model":"opus"}')
 ok(get("/api/status")["default_models"]["claude"]=={"model":"opus","source":"config"}, "claude default from settings.json")
+# 'Opus 최신' 별칭 → 실제로 답한 버전을 기억해 표시, CLI 업데이트·계정 변경이면 잊음
+post("/api/chat", {"question":"최신 별칭","conversation_id":c12,"target":"claude","claude_model":"opus"}, raw=True)
+ok(get("/api/status")["alias_models"].get("opus")=="claude-opus-5-6", f"alias → real model {get('/api/status')['alias_models']}")
+_uc = w.council_versions.update_cli
+w.council_versions.update_cli = lambda n: {"ok": True, "before": "1", "after": "1"}
+post("/api/cli/update", {"name":"claude"}); ok(get("/api/status")["alias_models"], "same CLI version keeps the remembered model")
+w.council_versions.update_cli = lambda n: {"ok": True, "before": "1", "after": "2"}
+post("/api/cli/update", {"name":"claude"}); ok(get("/api/status")["alias_models"]=={}, "CLI updated → remembered model forgotten")
+w.council_versions.update_cli = _uc
 os.environ["FAKE_PLAIN"]="1"; post("/api/chat", {"question":"구버전 출력","conversation_id":c12,"target":"claude"}, raw=True); del os.environ["FAKE_PLAIN"]
 ok(get("/api/conversation?id="+c12)["items"][-1]["content"]=="Claude 답변 ✓ 한글", "plain text output still works")
 import council_core as core

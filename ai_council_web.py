@@ -61,7 +61,7 @@ import council_image
 from council_settings import Settings
 import council_app
 
-VERSION = "0.32.1"
+VERSION = "0.32.2"
 HOST = "127.0.0.1"
 PORT = 8765
 INDEX = ROOT / "web" / "index.html"
@@ -506,7 +506,7 @@ class Handler(BaseHTTPRequestHandler):
                     "ok": True, "version": VERSION, "model": ACCOUNT_DEFAULT,
                     "cli": {"codex": cli_available("codex"), "claude": cli_available("claude")},
                     "ffmpeg": council_media.ffmpeg_available(),
-                    "default_models": cli_state.defaults(), "usage": cli_state.usage(),
+                    "default_models": cli_state.defaults(), "alias_models": cli_state.aliases(), "usage": cli_state.usage(),
                     "platform": "windows" if os.name == "nt" else ("mac" if sys.platform == "darwin" else "linux"),
                     "setup": SETUP_NAME,
                 })
@@ -646,7 +646,10 @@ class Handler(BaseHTTPRequestHandler):
                         raise RuntimeError("이미 업데이트가 진행 중입니다. 잠시 기다려 주세요.")
                     _cli_updating.add(name)
                 try:
-                    self.send_json(council_versions.update_cli(name))
+                    result = council_versions.update_cli(name)
+                    if result.get("after") and result.get("after") != result.get("before"):  # 새 CLI 는 기본·최신 모델이 다를 수 있음
+                        cli_state.forget_default("gpt" if name == "codex" else "claude")
+                    self.send_json(result)
                 finally:
                     with _busy_lock:
                         _cli_updating.discard(name)
