@@ -2,7 +2,7 @@
 
 **🇰🇷 한국어** · [🇺🇸 English](#english)
 
-> **현재 버전: V0.32.0** (2026-12-18) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
+> **현재 버전: V0.32.1** (2026-12-23) · [전체 업데이트 내역 보기 → CHANGELOG.md](CHANGELOG.md)
 
 하나의 채팅 화면에서 질문마다 **GPT / Claude / 토론(Discussion)** 을 골라 답을 받는 로컬 멀티모델 채팅 앱입니다.
 각 PC에서 **구독 계정으로 로그인한 Codex CLI(GPT)와 Claude Code CLI(Claude)** 를 사용하며, API 키는 쓰지 않습니다.
@@ -11,10 +11,10 @@
 
 | 버전 | 날짜 | 주요 변경 |
 |---|---|---|
+| [V0.32.1](CHANGELOG.md#v0321-2026-12-23) | 12-23 | 모델 고정 목록에 **Claude Opus 5.6 · Sonnet 5.6** |
 | [V0.32.0](CHANGELOG.md#v0320-2026-12-18) | 12-18 | 🪟 **막힌 명령 → PowerShell/cmd 로 직접 실행** (멈춘 단계·바뀌는 것 안내) |
 | [V0.31.9](CHANGELOG.md#v0319-2026-12-17) | 12-17 | 📂 **답변 속 경로 복사·폴더 열기** |
 | [V0.31.8](CHANGELOG.md#v0318-2026-12-16) | 12-16 | ↪ **진행 중에 메시지 보내기** (Claude 끼어들기 · GPT·토론 대기열) |
-| [V0.31.7](CHANGELOG.md#v0317-2026-12-16) | 12-16 | ⏱ **Work 시간 상한 선택** (최대 6시간·제한 없음) |
 | [V0.31.0](CHANGELOG.md#v0310-2026-12-15) | 12-15 | 📁 **프로젝트**(지침·공유 메모) · 🔗 **다른 대화 참고** — 대화끼리 서로의 진행 상황을 앎 |
 
 이전 버전은 [CHANGELOG.md](CHANGELOG.md)에서 볼 수 있습니다.
@@ -395,7 +395,7 @@ ZIP 안의 `__MACOSX`·`.git`·`node_modules`, 폴더 밖을 가리키는 경로
 
 # 🇺🇸 AI Council (English)
 
-> **Current version: V0.32.0** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
+> **Current version: V0.32.1** · [Changelog (Korean)](CHANGELOG.md) · [한국어 설명은 위로 ↑](#ai-council)
 
 **Ask GPT, Claude, or both at once — from one local chat window, using the subscriptions you already pay for.**
 

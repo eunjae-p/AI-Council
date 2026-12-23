@@ -357,6 +357,8 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
                 <option value="opus" data-en="Opus latest">Opus 최신</option><option value="sonnet" data-en="Sonnet latest">Sonnet 최신</option><option value="fable" data-en="Fable latest">Fable 최신</option>
               </optgroup>
               <optgroup label="버전 고정" data-en-label="Pinned version">
+                <option value="claude-opus-5-6">Claude Opus 5.6</option>
+                <option value="claude-sonnet-5-6">Claude Sonnet 5.6</option>
                 <option value="claude-opus-5-5">Claude Opus 5.5</option>
                 <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
                 <option value="claude-fable-5-2">Claude Fable 5.2</option>
@@ -384,7 +386,7 @@ details.actlog{margin-top:8px;font-size:12.5px} details.actlog summary{cursor:po
 <div class="toast" id="toast"></div>
 
 <script>
-const UI_VERSION = '0.32.0'; // ai_council_web.py 의 VERSION 과 같아야 함
+const UI_VERSION = '0.32.1'; // ai_council_web.py 의 VERSION 과 같아야 함
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // 화면 문구: T('한국어', 'English') — 언어 전환은 저장 후 새로고침
